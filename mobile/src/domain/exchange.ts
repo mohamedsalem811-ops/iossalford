@@ -5,16 +5,19 @@
  * Only the difference moves, the one way chosen for the new piece (J2, fixed in the phase J
  * check): the returned piece's money goes back that same way, so a card sale exchanged with the
  * difference paid in cash puts only the difference in the drawer. A sale on credit stays on her
- * account: the return comes off her debt and the new piece goes on it.
+ * account: the return comes off her debt and the new piece goes on it. A sale paid partly on credit
+ * (M4) keeps that part on her account, less the difference when the new piece costs less.
  */
 import { formatLyd } from '@/lib/money';
 
 import { logAction } from './activity';
+import { cartTotal } from './cart';
 import { checkout, type CheckoutInput } from './checkout';
 import { allow, clean, RuleError, type Ctx } from './context';
 import { getCustomer } from './customers';
 import { moveReferral } from './marketing';
-import { addReturn, getReturn, type ReturnInput } from './sales';
+import { isSplit } from './payment-parts';
+import { addReturn, creditLeftOfLine, getReturn, getSaleOfLine, type ReturnInput } from './sales';
 
 export type ExchangeResult = {
   returnId: number;
@@ -38,28 +41,31 @@ export function exchange(
 ): ExchangeResult {
   allow(ctx, 'sales.create');
   return ctx.db.transaction(() => {
-    const was = ctx.db.get<{
-      payment_method: CheckoutInput['paymentMethod'];
-      customer_id: number | null;
-    }>(
-      'SELECT s.payment_method, s.customer_id FROM sales s JOIN sale_lines l ON l.sale_id = s.id WHERE l.id = ?',
-      [input.ret.saleLineId],
-    );
+    const was = getSaleOfLine(ctx, input.ret.saleLineId);
     if (!was) throw new RuleError('البيعة غير موجودة');
-    const onCredit = was.payment_method === 'credit';
-    const herself = onCredit && was.customer_id ? getCustomer(ctx, was.customer_id) : undefined;
+    const onCredit = was.paymentMethod === 'credit';
     if (!onCredit && input.sale.paymentMethod === 'credit')
       throw new RuleError('الاستبدال بالآجل لبيعة آجل فقط');
-    const paidBy = onCredit ? 'credit' : input.sale.paymentMethod;
+    const paidBy = onCredit ? 'credit' : (input.sale.paymentMethod as 'cash' | 'card' | 'transfer');
+    const split = paidBy !== 'credit' && isSplit(was.paid);
+    // A split sale (M4): what is left of its آجل part goes with her to the new sale.
+    const owes = split ? creditLeftOfLine(ctx, input.ret.saleLineId) : 0;
+    const herself =
+      (onCredit || owes > 0) && was.customerId ? getCustomer(ctx, was.customerId) : undefined;
     const returnId = addReturn(
       ctx,
-      { ...input.ret, refundMethod: onCredit ? 'debt' : (paidBy as 'cash' | 'card' | 'transfer') },
-      { exchange: true },
+      { ...input.ret, refundMethod: paidBy === 'credit' ? 'debt' : split ? 'paid' : paidBy },
+      { exchange: true, ...(split ? { exchangeWay: paidBy } : {}) },
     );
-    const refund = getReturn(ctx, returnId)!.refund;
+    const { refund, back } = getReturn(ctx, returnId)!;
+    // A dearer piece: the debt stays as it was and the difference is paid. A cheaper one: the
+    // difference comes off the debt first, and only what is left of it goes back to her.
+    const price = cartTotal(input.sale.cart);
+    const credit = split ? Math.min(back.debt, Math.max(0, back.debt + price - refund)) : 0;
     const { saleId, total } = checkout(ctx, {
       ...input.sale,
       paymentMethod: paidBy,
+      parts: credit > 0 ? { credit, [paidBy]: price - credit } : undefined,
       ...(herself ? { customer: { name: herself.name, phone: herself.phone ?? undefined } } : {}),
       // An exchange is not a new purchase: it never uses the visit reward (G2).
       reward: false,

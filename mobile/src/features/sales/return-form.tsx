@@ -27,18 +27,21 @@ import {
   type PaymentMethod,
 } from '@/domain/checkout';
 import { differenceText, exchange } from '@/domain/exchange';
+import { backText, mainBack } from '@/domain/payment-parts';
 import { getPolicies } from '@/domain/policies';
 import {
   addReturn,
   addReturnWithoutSale,
+  creditLeftOfLine,
   getSaleLine,
   hoursSince,
   soldAtOfLine,
   maxRefund,
-  REFUND_METHOD_LABELS,
+  REFUND_CHOICE_LABELS,
   refundChoicesForLine,
+  refundPreview,
   ReturnRefused,
-  type RefundMethod,
+  type RefundChoice,
   type ReturnInput,
 } from '@/domain/sales';
 import { PhotoPicker } from '@/features/products/photo-picker';
@@ -91,10 +94,14 @@ export function ReturnForm({
   const [policies] = useState(() => getPolicies(ctx));
   const [soldAt] = useState(() => (saleLineId ? soldAtOfLine(ctx, saleLineId) : undefined));
   // How the money goes back (J2): it starts on how the sale was paid.
-  const [ways] = useState<RefundMethod[]>(() =>
+  const [ways] = useState<RefundChoice[]>(() =>
     saleLineId ? refundChoicesForLine(ctx, saleLineId) : ['cash', 'card', 'transfer'],
   );
-  const [refundMethod, setRefundMethod] = useState<RefundMethod>(ways[0]);
+  const [refundMethod, setRefundMethod] = useState<RefundChoice>(ways[0]);
+  // A split sale's آجل part still on her account (M4): an exchange keeps it there.
+  const [creditLeft] = useState(() =>
+    saleLineId && ways[0] === 'paid' ? creditLeftOfLine(ctx, saleLineId) : 0,
+  );
   const owner = useActor()?.kind === 'owner';
   const maySwap = useCan('sales.create') && !!line;
   const { cart } = useCart(ctx.system);
@@ -152,7 +159,7 @@ export function ReturnForm({
           refund: check.refund!,
           reason,
           photo: photo ?? undefined,
-          refundMethod,
+          refundMethod: refundMethod === 'paid' ? undefined : refundMethod,
         });
     } catch (error) {
       if (error instanceof ReturnRefused && !override) {
@@ -248,6 +255,9 @@ export function ReturnForm({
   const back = line
     ? ((typedRefund.ok ? typedRefund.refund : undefined) ?? maxRefund(line, quantity))
     : 0;
+
+  // A sale paid more than one way (M4): where the money goes, before it is saved.
+  const parts = line && ways[0] === 'paid' ? refundPreview(ctx, line.id, back, refundMethod) : null;
 
   const matches = line
     ? []
@@ -390,7 +400,9 @@ export function ReturnForm({
                   ))}
                 </View>
                 <Text variant="caption" tone="secondary">
-                  يُدفع الفرق أو يُعاد بهذه الطريقة فقط، وقيمة القطعة المرتجعة تُحسب منها.
+                  {creditLeft > 0
+                    ? `${formatLyd(creditLeft)} من هذه البيعة آجل: يبقى على حسابها، وإن كانت القطعة الجديدة أرخص يُخصم الفرق منه أولاً. والباقي بهذه الطريقة.`
+                    : 'يُدفع الفرق أو يُعاد بهذه الطريقة فقط، وقيمة القطعة المرتجعة تُحسب منها.'}
                 </Text>
               </>
             )}
@@ -451,7 +463,7 @@ export function ReturnForm({
                 {ways.map((m) => (
                   <FilterChip
                     key={m}
-                    label={REFUND_METHOD_LABELS[m]}
+                    label={REFUND_CHOICE_LABELS[m]}
                     selected={refundMethod === m}
                     onPress={() => setRefundMethod(m)}
                     testID={`return-method-${m}`}
@@ -460,13 +472,15 @@ export function ReturnForm({
               </View>
             )}
             <Text variant="caption" tone="secondary">
-              {refundMethod === 'cash'
-                ? 'يخرج من الدرج.'
-                : refundMethod === 'balance'
-                  ? 'يُضاف إلى رصيد الزبون، يستعمله عند الدفع لاحقاً.'
-                  : refundMethod === 'debt'
-                    ? 'لا يخرج مال من الدرج.'
-                    : 'لا يخرج من الدرج: يُعاد على البطاقة أو بالتحويل.'}
+              {parts
+                ? `يُعاد: ${backText({ refundMethod: mainBack(parts), back: parts })}.`
+                : refundMethod === 'cash'
+                  ? 'يخرج من الدرج.'
+                  : refundMethod === 'balance'
+                    ? 'يُضاف إلى رصيد الزبون، يستعمله عند الدفع لاحقاً.'
+                    : refundMethod === 'debt'
+                      ? 'لا يخرج مال من الدرج.'
+                      : 'لا يخرج من الدرج: يُعاد على البطاقة أو بالتحويل.'}
             </Text>
           </Card>
         )}

@@ -219,3 +219,73 @@ it('hides the phone numbers from an employee who may not see them', async () => 
   expect(screen.getByTestId('checkout-customer')).toHaveTextContent(/سارة أحمد/);
   expect(screen.queryByText(/0912345678/)).toBeNull();
 });
+
+it('splits the payment: an amount typed, the rest with one tap, and says it on the sale', async () => {
+  add();
+  await open();
+  await tap('cart-checkout');
+  await tap('checkout-split');
+  expect(screen.getByTestId('split-use')).toBeDisabled();
+  await tap('split-cash');
+  expect(screen.getByTestId('split-cash')).toHaveTextContent(/850/);
+  for (const k of ['5', '0', '0']) await tap(`split-key-${k}`);
+  expect(screen.getByTestId('split-left')).toHaveTextContent('بقي 350 د.ل');
+  expect(screen.getByTestId('split-use')).toBeDisabled();
+  await tap('split-card');
+  expect(screen.getByTestId('split-left')).toHaveTextContent('كاش 500 + بطاقة 350');
+  await tap('split-use');
+  expect(screen.getByTestId('checkout-split')).toHaveTextContent(/كاش 500 \+ بطاقة 350/);
+  expect(screen.queryByTestId('checkout-cash')).toBeNull();
+  await tap('checkout-confirm');
+  expect(await screen.findByTestId('sold-title')).toBeOnTheScreen();
+  expect(screen.getByText(/كاش 500 \+ بطاقة 350/)).toBeOnTheScreen();
+  expect(lastSale().paid).toEqual({ cash: 500_000, card: 350_000, transfer: 0, credit: 0 });
+});
+
+it('asks for the customer of the آجل part, and only that part is owed', async () => {
+  const sara = saveCustomer(ctx, { name: 'سارة أحمد', phone: '0912345678' });
+  add();
+  await open();
+  await tap('cart-checkout');
+  await tap('checkout-split');
+  await tap('split-cash');
+  for (const k of ['5', '0', '0']) await tap(`split-key-${k}`);
+  await tap('split-credit');
+  await tap('split-use');
+  expect(screen.getByTestId('checkout-customer')).toHaveTextContent(/مطلوب للجزء الآجل/);
+  expect(screen.queryByTestId('checkout-confirm')).toBeNull();
+  await tap('checkout-need-customer');
+  await fireEvent.changeText(screen.getByTestId('checkout-customer-search'), 'سارة');
+  await tap(`checkout-customer-${sara}`);
+  await tap('checkout-confirm');
+  await screen.findByTestId('sold-title');
+  expect(balance(ctx, sara)).toBe(350_000);
+});
+
+it('asks for the split again when the total changes, and drops it for one way', async () => {
+  setPolicies(ctx, { quickDiscounts: [10] });
+  add();
+  await open();
+  await tap('cart-checkout');
+  await tap('checkout-split');
+  await tap('split-cash');
+  for (const k of ['5', '0', '0']) await tap(`split-key-${k}`);
+  await tap('split-card');
+  await tap('split-use');
+  await tap('checkout-quick-10');
+  expect(screen.queryByTestId('checkout-confirm')).toBeNull();
+  await tap('checkout-split-again');
+  // 765 now: the card part again.
+  expect(screen.getByTestId('split-left')).toHaveTextContent('زيادة 85 د.ل');
+  await tap('split-card');
+  for (const k of ['2', '6', '5']) await tap(`split-key-${k}`);
+  await tap('split-use');
+  expect(screen.getByTestId('checkout-confirm')).toBeOnTheScreen();
+  await tap('checkout-method-transfer');
+  await tap('checkout-confirm');
+  await screen.findByTestId('sold-title');
+  expect(lastSale()).toMatchObject({
+    paymentMethod: 'transfer',
+    paid: { cash: 0, card: 0, transfer: 765_000 },
+  });
+});

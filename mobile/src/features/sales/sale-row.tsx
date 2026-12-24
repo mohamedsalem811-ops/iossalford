@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { Badge, Text } from '@/components';
-import { PAYMENT_LABELS } from '@/domain/checkout';
+import { paidLabel } from '@/domain/payment-parts';
 import type { Sale } from '@/domain/sales';
 import { formatDate, formatTime } from '@/lib/dates';
 import { formatLyd } from '@/lib/money';
@@ -45,8 +45,8 @@ export function SaleRow({ sale, onPress }: { sale: Sale; onPress: () => void }) 
       </Text>
       <View style={{ flexDirection: 'row', gap: spacing.xs, paddingTop: spacing.xxs }}>
         <Badge
-          label={PAYMENT_LABELS[sale.paymentMethod]}
-          tone={sale.paymentMethod === 'credit' ? 'warning' : 'accent'}
+          label={paidLabel(sale)}
+          tone={sale.paid.credit > 0 || sale.paymentMethod === 'credit' ? 'warning' : 'accent'}
         />
         {returned > 0 ? <Badge label={`مرتجع ${returned}`} tone="warning" /> : null}
       </View>

@@ -152,6 +152,7 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
   let restocks = 0;
   let setSales = 0;
   let otherWay = 0;
+  let splits = 0;
   /** A refund paid back: what leaves the drawer (cash), or what comes off what she owes. */
   const paidBack = (customerId: number | null, how: RefundMethod, refund: number) => {
     if (how === 'cash') return refund;
@@ -186,7 +187,13 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
     const opening = 5_000_000;
     const shiftId = openShift(ctx, opening);
     let drawer = opening; // our own count of the cash that should be in the drawer
-    const todaysSales: { saleId: number; method: PaymentMethod; customerId: number | null }[] = [];
+    const todaysSales: {
+      saleId: number;
+      method: PaymentMethod;
+      customerId: number | null;
+      /** Paid more than one way (M4): what is left of each way, by our own count. */
+      left?: Record<PaymentMethod, number>;
+    }[] = [];
 
     const steps = Math.round((18 + Math.floor(rnd() * 15)) * Number(process.env.BUSY ?? 1));
     for (let step = 0; step < steps; step++) {
@@ -293,9 +300,20 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
             points = redeemable(ctx, known.id, total)?.points ?? 0;
             if (points) usedPoints++;
           }
+          // Sometimes more than one way (M4): 40% cash, the rest by card or on her account.
+          let parts: Record<PaymentMethod, number> | undefined;
+          if (!points && rnd() < 0.2) {
+            const total = cart.reduce((n, l) => n + l.unitPrice * l.quantity, 0);
+            const cash = Math.floor((total * 0.4) / 1_000) * 1_000;
+            const rest = person && rnd() < 0.5 ? 'credit' : 'card';
+            parts = { cash, card: 0, transfer: 0, credit: 0, [rest]: total - cash };
+            if (cash > 0 && total > cash) splits++;
+            else parts = undefined;
+          }
           const res = checkout(ctx, {
             cart,
             paymentMethod: method,
+            parts,
             customer: person,
             points,
             creditApproval: 'ok',
@@ -306,16 +324,23 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
           receiptMatches(key, res.saleId, res.receipt.id);
           const sale = getSale(ctx, res.saleId)!;
           for (const c of cart) stock.set(c.productId, stock.get(c.productId)! - c.quantity);
-          if (method === 'cash') drawer += sale.total - sale.pointsPaid;
+          if (parts) drawer += parts.cash;
+          else if (method === 'cash') drawer += sale.total - sale.pointsPaid;
           const cid = sale.customerId ?? null;
           if (cid && person) personOf.set(cid, person);
-          if (method === 'credit' && cid) owed.set(cid, (owed.get(cid) ?? 0) + sale.total);
+          const onAccount = parts ? parts.credit : method === 'credit' ? sale.total : 0;
+          if (onAccount && cid) owed.set(cid, (owed.get(cid) ?? 0) + onAccount);
           saleMonth.set(res.saleId, {
             month: key.slice(0, 7),
             total: sale.total,
             cost: sale.totalCost,
           });
-          todaysSales.push({ saleId: res.saleId, method, customerId: cid });
+          todaysSales.push({
+            saleId: res.saleId,
+            method,
+            customerId: cid,
+            ...(parts ? { left: { ...parts } } : {}),
+          });
           const sumLines = sale.lines.reduce((n, l) => n + l.lineTotal, 0);
           if (sumLines !== sale.total)
             fail(key, `sale ${res.saleId}: lines ${sumLines} ≠ total ${sale.total}`);
@@ -327,7 +352,9 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
           const line = sale.lines.find((l) => l.quantity - l.returned > 0);
           if (!line) continue;
           // Paid back any way the sale allows (J2): only cash leaves the drawer.
-          const how = pick(refundChoices({ paymentMethod: s.method, customerId: s.customerId }));
+          const how = pick(
+            refundChoices({ paymentMethod: s.method, customerId: s.customerId, paid: sale.paid }),
+          );
           const rid = addReturn(ctx, {
             saleLineId: line.id,
             quantity: 1,
@@ -342,7 +369,16 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
           ])!.refund;
           refunded(key, refund);
           stock.set(line.productId!, stock.get(line.productId!)! + 1);
-          drawer -= paidBack(s.customerId, how, refund);
+          if (s.left) {
+            // The debt first; then as it was paid, cash before card, or onto her balance.
+            const debt = Math.min(s.left.credit, refund);
+            const cash = how === 'balance' ? 0 : Math.min(s.left.cash, refund - debt);
+            s.left.credit -= debt;
+            s.left.cash -= cash;
+            const off = debt + (how === 'balance' ? refund - debt : 0);
+            if (off && s.customerId) owed.set(s.customerId, (owed.get(s.customerId) ?? 0) - off);
+            drawer -= cash;
+          } else drawer -= paidBack(s.customerId, how as RefundMethod, refund);
         } else if (roll < 0.78) {
           // A debt payment, in cash, from someone who owes.
           const debtors = [...owed.entries()].filter(([, v]) => v > 0);
@@ -458,7 +494,7 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
           const r = addToCart([], p, displayName(ctx, p), 1);
           if (!('cart' in r)) continue;
           const person = s.customerId ? personOf.get(s.customerId) : undefined;
-          const method: PaymentMethod = s.method === 'credit' ? 'credit' : 'cash';
+          const method: PaymentMethod = s.method === 'credit' && !s.left ? 'credit' : 'cash';
           // Only the difference moves, the new piece's way (J2, fixed in the phase J check).
           const how: RefundMethod = method === 'credit' ? 'debt' : 'cash';
           const res = exchange(ctx, {
@@ -479,8 +515,23 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
           stock.set(line.productId!, stock.get(line.productId!)! + 1);
           stock.set(id, stock.get(id)! - 1);
           const newSale = getSale(ctx, res.saleId)!;
-          drawer -= paidBack(s.customerId, how, refund);
-          if (method === 'credit' && s.customerId)
+          let newLeft: Record<PaymentMethod, number> | undefined;
+          if (s.left) {
+            // Her debt stays, less what the new piece costs less; the rest moves in cash.
+            const debt = Math.min(s.left.credit, refund);
+            const keeps = Math.min(debt, Math.max(0, debt + newSale.total - refund));
+            s.left.credit -= debt;
+            s.left.cash = Math.max(0, s.left.cash - (refund - debt));
+            if (s.customerId && debt)
+              owed.set(s.customerId, (owed.get(s.customerId) ?? 0) - debt + keeps);
+            drawer -= refund - debt;
+            drawer += newSale.total - newSale.pointsPaid - keeps;
+            if (keeps)
+              newLeft = { cash: newSale.total - keeps, card: 0, transfer: 0, credit: keeps };
+          } else drawer -= paidBack(s.customerId, how, refund);
+          if (s.left) {
+            // Counted above.
+          } else if (method === 'credit' && s.customerId)
             owed.set(s.customerId, (owed.get(s.customerId) ?? 0) + newSale.total);
           else drawer += newSale.total - newSale.pointsPaid;
           saleMonth.set(res.saleId, {
@@ -488,7 +539,12 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
             total: newSale.total,
             cost: newSale.totalCost,
           });
-          todaysSales.push({ saleId: res.saleId, method, customerId: newSale.customerId ?? null });
+          todaysSales.push({
+            saleId: res.saleId,
+            method: newSale.paymentMethod,
+            customerId: newSale.customerId ?? null,
+            ...(newLeft?.cash ? { left: newLeft } : {}),
+          });
           sales++;
         } else if (roll < 0.91) {
           // The owner pays back a customer the shop owes, by transfer.
@@ -516,8 +572,12 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
           }
           for (const l of sale.lines)
             stock.set(l.productId!, stock.get(l.productId!)! + l.quantity);
-          if (s.method === 'cash') drawer -= sale.total - sale.pointsPaid;
-          if (s.method === 'credit' && s.customerId)
+          if (s.left) {
+            drawer -= s.left.cash;
+            if (s.left.credit && s.customerId)
+              owed.set(s.customerId, (owed.get(s.customerId) ?? 0) - s.left.credit);
+          } else if (s.method === 'cash') drawer -= sale.total - sale.pointsPaid;
+          if (!s.left && s.method === 'credit' && s.customerId)
             owed.set(s.customerId, (owed.get(s.customerId) ?? 0) - sale.total);
           saleMonth.delete(s.saleId);
           todaysSales.splice(todaysSales.indexOf(s), 1);
@@ -632,6 +692,7 @@ it(`${DAYS} days of use: the app agrees with an independent record`, () => {
     sales,
     setSales,
     otherWay,
+    splits,
     deliveries,
     exchanges,
     usedPoints,

@@ -28,9 +28,10 @@ import {
 } from './checkout-parts';
 import { cashSuggestions } from './model';
 import { SoldPanel } from './sold-panel';
+import { SplitFields, SplitRow, useSplit } from './split-payment';
 import { useCheckout, type Checkout } from './use-checkout';
 
-type Step = 'cart' | 'pay' | 'customer' | 'more';
+type Step = 'cart' | 'pay' | 'split' | 'customer' | 'more';
 type Sold = { id: number; change: number };
 
 /**
@@ -86,6 +87,7 @@ function OpenSale({ ctx, onSold }: { ctx: Ctx; onSold: (sold: Sold) => void }) {
   const at = step ?? (c.restored ? 'pay' : 'cart');
   if (at === 'pay')
     return <PayStep c={c} pieces={pieces} cash={cash} onCash={setCash} onStep={setStep} />;
+  if (at === 'split') return <SplitStep c={c} onDone={() => setStep('pay')} />;
   if (at === 'customer') return <CustomerStep c={c} onDone={() => setStep('pay')} />;
   if (at === 'more') return <MoreStep c={c} onDone={() => setStep('pay')} />;
   return <CartView ctx={ctx} embedded onCheckout={() => setStep('pay')} />;
@@ -131,9 +133,18 @@ function PayStep({
       footer={
         <>
           <ToPay c={c} />
-          {credit && !named ? (
+          {c.splitOff ? (
             <Button
-              title="اختر الزبون للبيع الآجل"
+              title="تغيّر المبلغ: راجع التقسيم"
+              icon="arrow.triangle.branch"
+              size="lg"
+              fullWidth
+              onPress={() => onStep('split')}
+              testID="checkout-split-again"
+            />
+          ) : credit && !named ? (
+            <Button
+              title={form.split ? 'اختر الزبون للجزء الآجل' : 'اختر الزبون للبيع الآجل'}
               icon="person.crop.circle.badge.plus"
               size="lg"
               fullWidth
@@ -158,7 +169,7 @@ function PayStep({
       ) : null}
       <View style={{ flexDirection: 'row', gap: spacing.sm }} testID="checkout-method">
         {PAYMENT_METHODS.map((m) => {
-          const on = form.method === m;
+          const on = !form.split && form.method === m;
           return (
             <Pressable
               key={m}
@@ -192,7 +203,8 @@ function PayStep({
           );
         })}
       </View>
-      {form.method === 'cash' && toPay > 0 ? (
+      <SplitRow c={c} onPress={() => onStep('split')} />
+      {!form.split && form.method === 'cash' && toPay > 0 ? (
         <Block testID="checkout-cash">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}>
             <Text variant="subhead" tone="secondary">
@@ -231,7 +243,9 @@ function PayStep({
             : named
               ? 'زبون جديد'
               : credit
-                ? 'مطلوب للبيع الآجل'
+                ? form.split
+                  ? 'مطلوب للجزء الآجل'
+                  : 'مطلوب للبيع الآجل'
                 : 'اختياري'
         }
         warn={credit && !named}
@@ -268,6 +282,36 @@ function PayStep({
         onPress={() => onStep('more')}
         testID="checkout-more"
       />
+    </PanelStep>
+  );
+}
+
+/** More than one way of paying (M4): the parts must add up to what is due. */
+function SplitStep({ c, onDone }: { c: Checkout; onDone: () => void }) {
+  const split = useSplit(c);
+  return (
+    <PanelStep
+      title="تقسيم الدفع"
+      back="الدفع"
+      onBack={onDone}
+      footer={
+        <>
+          <ToPay c={c} note={{ text: split.status, warn: split.warn }} />
+          <Button
+            title="اعتماد التقسيم"
+            icon="checkmark.circle.fill"
+            size="lg"
+            fullWidth
+            disabled={!split.even}
+            onPress={() => {
+              c.setSplit(split.parts);
+              onDone();
+            }}
+            testID="split-use"
+          />
+        </>
+      }>
+      <SplitFields split={split} />
     </PanelStep>
   );
 }
@@ -410,8 +454,8 @@ function MoreStep({ c, onDone }: { c: Checkout; onDone: () => void }) {
   );
 }
 
-/** What is left to pay, in dinars and dollars, above a step's button. */
-function ToPay({ c }: { c: Checkout }) {
+/** What is left to pay, in dinars and dollars (or with a note instead), above a step's button. */
+function ToPay({ c, note }: { c: Checkout; note?: { text: string; warn: boolean } }) {
   return (
     <View
       style={{
@@ -420,11 +464,22 @@ function ToPay({ c }: { c: Checkout }) {
         justifyContent: 'space-between',
         gap: spacing.sm,
       }}>
-      <View>
+      <View style={{ flexShrink: 1 }}>
         <Text variant="headline">المطلوب</Text>
-        <Text variant="caption" tone="secondary" testID="checkout-usd">
-          {formatUsd(lydToUsd(c.toPay, c.rate))}
-        </Text>
+        {note ? (
+          <Text
+            variant="bodyStrong"
+            tone={note.warn ? 'warning' : 'accent'}
+            numberOfLines={2}
+            accessibilityLiveRegion="polite"
+            testID="split-left">
+            {note.text}
+          </Text>
+        ) : (
+          <Text variant="caption" tone="secondary" testID="checkout-usd">
+            {formatUsd(lydToUsd(c.toPay, c.rate))}
+          </Text>
+        )}
       </View>
       <Text
         variant="hero"

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Appear, Button, EmptyState, Icon, Text } from '@/components';
-import { PAYMENT_LABELS } from '@/domain/checkout';
+import { paidText } from '@/domain/payment-parts';
 import type { Ctx } from '@/domain/context';
 import { receiptForSale } from '@/domain/receipts';
 import { getSale } from '@/domain/sales';
@@ -55,11 +55,7 @@ export function SoldView({
             {formatLyd(sale.total)}
           </Text>
           <Text variant="subhead" tone="secondary" center>
-            {[
-              PAYMENT_LABELS[sale.paymentMethod],
-              sale.customerName,
-              receipt ? `إيصال ${receipt.receiptNo}` : null,
-            ]
+            {[paidText(sale), sale.customerName, receipt ? `إيصال ${receipt.receiptNo}` : null]
               .filter(Boolean)
               .join(' • ')}
           </Text>

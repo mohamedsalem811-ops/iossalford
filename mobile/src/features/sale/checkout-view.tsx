@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
@@ -16,14 +17,17 @@ import {
 import { PAYMENT_LABELS, PAYMENT_METHODS, type PaymentMethod } from '@/domain/checkout';
 import type { Ctx } from '@/domain/context';
 import { shownName } from '@/domain/customers';
+import { partsText } from '@/domain/payment-parts';
 import type { Order } from '@/domain/orders';
 import { CustomerCard } from '@/features/customers/customer-card';
 import { formatLyd, formatRate, formatUsd } from '@/lib/money';
+import { haptic } from '@/lib/haptics';
 import { spacing, useTheme } from '@/theme';
 
 import { GiftMemory } from './checkout-extras';
 import { CustomerFields, DiscountChoices, PointsChoice, RewardLines } from './checkout-parts';
-import { useCheckout } from './use-checkout';
+import { SplitFields, SplitRow, useSplit } from './split-payment';
+import { useCheckout, type Checkout } from './use-checkout';
 
 /**
  * Checkout as a sheet: how the customer pays, who the customer is (found by phone first, then
@@ -45,6 +49,7 @@ export function CheckoutView({
 }) {
   const { colors } = useTheme();
   const c = useCheckout({ ctx, order, onSold });
+  const [splitting, setSplitting] = useState(false);
   const { cart, form, customer, credit, use, totals, deposit, pointsPaid } = c;
 
   if (cart.length === 0) {
@@ -62,6 +67,8 @@ export function CheckoutView({
       </>
     );
   }
+
+  if (splitting) return <SplitSheet c={c} onDone={() => setSplitting(false)} />;
 
   return (
     <>
@@ -94,6 +101,7 @@ export function CheckoutView({
             onChange={(m) => c.set('method', m)}
             testID="checkout-method"
           />
+          <SplitRow c={c} onPress={() => setSplitting(true)} />
           {credit && !use ? (
             <Text variant="caption" tone="warning">
               البيع الآجل يُسجَّل ديناً على الزبون: اكتب اسمه أو رقم هاتفه.
@@ -143,7 +151,7 @@ export function CheckoutView({
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="subhead" tone="secondary">
-              {`${totals.pieces} قطعة • ${PAYMENT_LABELS[form.method]}`}
+              {`${totals.pieces} قطعة • ${form.split ? partsText(form.split) : PAYMENT_LABELS[form.method]}`}
             </Text>
             <Text variant="subhead" tone="secondary" testID="checkout-usd">
               {`${formatUsd(totals.usd)} (${formatRate(c.rate)})`}
@@ -178,17 +186,74 @@ export function CheckoutView({
               </Text>
             </View>
           ) : null}
-          <Button
-            title={`${order ? 'تأكيد التسليم' : 'تأكيد البيع'} • ${formatLyd(c.toPay)}`}
-            icon="checkmark.circle.fill"
-            size="lg"
-            fullWidth
-            loading={c.busy}
-            onPress={c.confirm}
-            testID="checkout-confirm"
-          />
+          {c.splitOff ? (
+            <Button
+              title="تغيّر المبلغ: راجع التقسيم"
+              icon="arrow.triangle.branch"
+              size="lg"
+              fullWidth
+              onPress={() => setSplitting(true)}
+              testID="checkout-split-again"
+            />
+          ) : (
+            <Button
+              title={`${order ? 'تأكيد التسليم' : 'تأكيد البيع'} • ${formatLyd(c.toPay)}`}
+              icon="checkmark.circle.fill"
+              size="lg"
+              fullWidth
+              loading={c.busy}
+              onPress={c.confirm}
+              testID="checkout-confirm"
+            />
+          )}
         </Card>
       </KeyboardAwareScrollView>
+    </>
+  );
+}
+
+/** Splitting the payment, in place of the sheet's fields until it is done (M4). */
+function SplitSheet({ c, onDone }: { c: Checkout; onDone: () => void }) {
+  const { colors } = useTheme();
+  const split = useSplit(c);
+  const use = () => {
+    if (!split.even) return haptic.error();
+    c.setSplit(split.parts);
+    onDone();
+  };
+  return (
+    <>
+      <FormHeader title="تقسيم الدفع" onCancel={onDone} onSave={use} cancelLabel="رجوع" />
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.surface }}
+        contentContainerStyle={{ padding: spacing.md, gap: spacing.md }}
+        contentInsetAdjustmentBehavior="automatic">
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm }}>
+          <View style={{ flexShrink: 1 }}>
+            <Text variant="headline">المطلوب</Text>
+            <Text
+              variant="bodyStrong"
+              tone={split.warn ? 'warning' : 'accent'}
+              accessibilityLiveRegion="polite"
+              testID="split-left">
+              {split.status}
+            </Text>
+          </View>
+          <Text variant="title" tone="accent">
+            {formatLyd(c.toPay)}
+          </Text>
+        </View>
+        <SplitFields split={split} />
+        <Button
+          title="اعتماد التقسيم"
+          icon="checkmark.circle.fill"
+          size="lg"
+          fullWidth
+          disabled={!split.even}
+          onPress={use}
+          testID="split-use"
+        />
+      </ScrollView>
     </>
   );
 }

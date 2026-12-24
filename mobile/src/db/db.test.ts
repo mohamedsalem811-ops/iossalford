@@ -41,6 +41,8 @@ describe('migrations', () => {
       'cash_moves',
       'closings',
       'customers',
+      'deliveries',
+      'delivery_lines',
       'expenses',
       'gifts',
       'loyalty_moves',

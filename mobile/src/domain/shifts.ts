@@ -26,8 +26,16 @@ import {
   type Ctx,
   type Page,
 } from './context';
-import type { PaymentMethod } from './checkout';
-import type { RefundMethod } from './sales';
+import {
+  BACK_SUMS,
+  noBack,
+  noPaid,
+  PAID_SUMS,
+  type BackParts,
+  type PaidParts,
+  type PaymentMethod,
+  type RefundMethod,
+} from './payment-parts';
 
 export type Shift = {
   id: number;
@@ -195,31 +203,23 @@ export type ShiftTotals = {
 /** The figures of a shift (open or closed), from its records. */
 export function shiftTotals(ctx: Ctx, shift: Pick<Shift, 'id' | 'openingCash'>): ShiftTotals {
   const id = shift.id;
-  const byMethod: Record<PaymentMethod, number> = { cash: 0, card: 0, transfer: 0, credit: 0 };
-  for (const r of ctx.db.all<{ m: PaymentMethod; t: number }>(
-    // Money only: the part paid with loyalty points (F3) never came into the drawer, and a
-    // deposit (I1) came in when it was paid, counted below.
-    'SELECT payment_method m, sum(total - points_paid - deposit_used) t FROM sales WHERE shift_id = ? GROUP BY payment_method',
-    [id],
-  ))
-    byMethod[r.m] = r.t;
+  // Money only: the part paid with loyalty points (F3) never came into the drawer, and a deposit
+  // (I1) came in when it was paid, counted below. A split sale is in each of its ways (M4).
+  const byMethod: Record<PaymentMethod, number> =
+    ctx.db.get<PaidParts>(`SELECT ${PAID_SUMS} FROM sales WHERE shift_id = ?`, [id]) ?? noPaid();
   const sales = ctx.db.get<{ n: number; d: number; a: number }>(
     `SELECT count(*) n, coalesce(sum(discount), 0) d, count(approved_by) a FROM sales WHERE shift_id = ?`,
     [id],
   ) ?? { n: 0, d: 0, a: 0 };
   const ret = ctx.db.get<{ n: number; t: number; cash: number; a: number }>(
     `SELECT count(*) n, coalesce(sum(r.refund), 0) t,
-              coalesce(sum(CASE WHEN r.refund_method = 'cash' THEN r.refund ELSE 0 END), 0) cash,
+              coalesce(sum(r.back_cash), 0) cash,
               count(r.approved_by) a
          FROM returns r WHERE r.shift_id = ?`,
     [id],
   ) ?? { n: 0, t: 0, cash: 0, a: 0 };
-  const refundsBy = { cash: 0, card: 0, transfer: 0, balance: 0, debt: 0 };
-  for (const r of ctx.db.all<{ m: RefundMethod; t: number }>(
-    'SELECT refund_method m, sum(refund) t FROM returns WHERE shift_id = ? GROUP BY refund_method',
-    [id],
-  ))
-    refundsBy[r.m] = r.t;
+  const refundsBy: Record<RefundMethod, number> =
+    ctx.db.get<BackParts>(`SELECT ${BACK_SUMS} FROM returns WHERE shift_id = ?`, [id]) ?? noBack();
   const cashPayments =
     ctx.db.get<{ t: number }>(
       "SELECT coalesce(sum(amount), 0) t FROM payments WHERE shift_id = ? AND method = 'cash'",

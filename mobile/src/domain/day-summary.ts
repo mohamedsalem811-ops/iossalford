@@ -5,10 +5,16 @@
  * shift that ran that day with its count. Owner only (it shows every person's sales).
  */
 import { nextDayKey } from '@/lib/dates';
-import { PAYMENT_METHODS, type PaymentMethod } from './checkout';
 import { allowView, type Ctx } from './context';
+import {
+  BACK_SUMS,
+  noBack,
+  noPaid,
+  PAID_SUMS,
+  type PaymentMethod,
+  type RefundMethod,
+} from './payment-parts';
 import { listShiftsOn, shiftTotals, type Shift, type ShiftTotals } from './shifts';
-import type { RefundMethod } from './sales';
 
 export type DayShift = { shift: Shift; totals: ShiftTotals };
 
@@ -94,16 +100,11 @@ export function daySummary(ctx: Ctx, day: string): DaySummary {
   const range = [day, nextDay(day)];
   const one = <T>(sql: string, fallback: T) => ctx.db.get<T>(sql, range) ?? fallback;
 
-  const byMethod = Object.fromEntries(PAYMENT_METHODS.map((m) => [m, 0])) as Record<
-    PaymentMethod,
-    number
-  >;
-  for (const r of ctx.db.all<{ m: PaymentMethod; t: number }>(
-    `SELECT payment_method m, sum(total - points_paid - deposit_used) t FROM sales
-      WHERE created_at >= ? AND created_at < ? GROUP BY payment_method`,
-    range,
-  ))
-    byMethod[r.m] = r.t;
+  // What was paid each way (a split sale in each of its ways, M4).
+  const byMethod: Record<PaymentMethod, number> = one(
+    `SELECT ${PAID_SUMS} FROM sales WHERE created_at >= ? AND created_at < ?`,
+    noPaid(),
+  );
   const sales = one(
     `SELECT count(*) n, coalesce(sum(total), 0) t, coalesce(sum(discount), 0) d, count(approved_by) a,
             count(nullif(reward_off, 0)) rn, coalesce(sum(reward_off), 0) ro,
@@ -130,18 +131,15 @@ export function daySummary(ctx: Ctx, day: string): DaySummary {
     .map((r) => ({ name: r.name ?? 'المالك', sales: r.n, total: r.t }));
   const ret = one(
     `SELECT count(*) n, coalesce(sum(r.refund), 0) t,
-            coalesce(sum(CASE WHEN r.refund_method = 'cash' THEN r.refund ELSE 0 END), 0) cash,
+            coalesce(sum(r.back_cash), 0) cash,
             count(r.approved_by) a
        FROM returns r WHERE r.created_at >= ? AND r.created_at < ?`,
     { n: 0, t: 0, cash: 0, a: 0 },
   );
-  const refundsBy = { cash: 0, card: 0, transfer: 0, balance: 0, debt: 0 };
-  for (const r of ctx.db.all<{ m: RefundMethod; t: number }>(
-    `SELECT refund_method m, sum(refund) t FROM returns
-      WHERE created_at >= ? AND created_at < ? GROUP BY refund_method`,
-    range,
-  ))
-    refundsBy[r.m] = r.t;
+  const refundsBy: Record<RefundMethod, number> = one(
+    `SELECT ${BACK_SUMS} FROM returns WHERE created_at >= ? AND created_at < ?`,
+    noBack(),
+  );
   const split = (table: 'payments' | 'payouts' | 'order_payments' | 'repair_payments', kind = '') =>
     one(
       `SELECT coalesce(sum(CASE WHEN method = 'cash' THEN amount END), 0) cash,

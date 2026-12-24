@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 
 import { Appear, Button, EmptyState, Icon, Text } from '@/components';
-import { PAYMENT_LABELS } from '@/domain/checkout';
+import { paidText } from '@/domain/payment-parts';
 import type { Ctx } from '@/domain/context';
 import { shownName } from '@/domain/customers';
 import { receiptForSale } from '@/domain/receipts';
@@ -70,7 +70,7 @@ export function SoldPanel({
           </Text>
           <Text variant="subhead" tone="secondary" center>
             {[
-              PAYMENT_LABELS[sale.paymentMethod],
+              paidText(sale),
               sale.customerName ? shownName(sale.customerName, fullNames) : null,
               receipt ? `إيصال ${receipt.receiptNo}` : null,
             ]

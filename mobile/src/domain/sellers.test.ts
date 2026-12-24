@@ -201,6 +201,12 @@ describe('data from before staff', () => {
         (t) =>
           ![
             'activity',
+            'repair_services',
+            'repair_lines',
+            'original_invoices',
+            'original_invoice_products',
+            'deliveries',
+            'delivery_lines',
             'staff_ledger',
             'shifts',
             'cash_moves',

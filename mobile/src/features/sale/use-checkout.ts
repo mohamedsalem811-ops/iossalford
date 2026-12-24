@@ -35,6 +35,7 @@ import {
   type SaleCustomerDetails,
 } from '@/domain/customers';
 import { balance } from '@/domain/debts';
+import { paidWays, partsSum, type PaidParts } from '@/domain/payment-parts';
 import { getLoyalty, redeemable } from '@/domain/loyalty';
 import { getRewards } from '@/domain/rewards';
 import { rewardCart, rewardStatus } from '@/domain/visit-reward';
@@ -57,6 +58,7 @@ import { readDraft, useKeepDraft } from '@/state/drafts';
 import {
   cartTotals,
   checkoutProblem,
+  creditOf,
   creditUse,
   emptyCheckoutForm,
   pointsForShare,
@@ -137,8 +139,8 @@ export function useCheckout({
    * (the shop's cart is left as it is), its customer, and the deposit off what is paid now.
    */
   order?: Order;
-  /** Saved: the sale, what was left to pay, and how. */
-  onSold: (saleId: number, paid: number, method: PaymentMethod) => void;
+  /** Saved: the sale, what was left to pay, and how (null: more than one way). */
+  onSold: (saleId: number, paid: number, method: PaymentMethod | null) => void;
   /** A customer detail is wrong (a birthday that isn't a date): the panel shows its fields. */
   onFixCustomer?: () => void;
 }) {
@@ -192,8 +194,9 @@ export function useCheckout({
     setOfferChosen(false);
     setLines(hasPercentOff(cart, priceOf, q.percent) ? listPrices(cart, priceOf) : q.cart);
   };
+  /** One way of paying chosen takes the place of a split one. */
   const set = <K extends keyof CheckoutForm>(k: K, v: CheckoutForm[K]) =>
-    setForm((f) => ({ ...f, [k]: v }));
+    setForm((f) => ({ ...f, ...(k === 'method' ? { split: null } : {}), [k]: v }));
 
   const [picked, setPicked] = useState<Customer | null>(() => {
     const id = order?.customerId ?? draft?.pickedId;
@@ -296,6 +299,7 @@ export function useCheckout({
       const r = checkout(ctx, {
         cart,
         paymentMethod: form.method,
+        parts: form.split ?? undefined,
         customer: order
           ? {
               name: order.customerName,
@@ -323,7 +327,7 @@ export function useCheckout({
       if (!order) putCart(ctx.system, []);
       notifyDataChanged();
       haptic.success();
-      onSold(r.saleId, Math.max(0, toPay), form.method);
+      onSold(r.saleId, Math.max(0, toPay), form.split ? null : form.method);
       return true;
     } catch (error) {
       setBusy(false);
@@ -406,7 +410,10 @@ export function useCheckout({
   };
 
   const confirm = () => {
-    const problem = checkoutProblem(form, cart);
+    const problem =
+      checkoutProblem(form, cart) ??
+      // The total changed after the split was made (a discount, points): it is made again.
+      (splitOff ? 'تغيّر المبلغ: راجع تقسيم الدفع.' : null);
     if (problem) {
       haptic.error();
       Alert.alert('لم يتم البيع', problem);
@@ -469,8 +476,8 @@ export function useCheckout({
     return sell();
   };
 
-  const credit = form.method === 'credit';
-  const use = creditUse(customerCredit, totals.total - deposit);
+  const credit = creditOf(form);
+  const use = creditUse(customerCredit, form.split?.credit || totals.total - deposit);
   /** Loyalty points (F3): what this customer may pay with on this sale (cash or card only). */
   // The visit reward (G2) comes off first; points then pay at most their share of what is left.
   const canReward = !!reward?.ready && totals.total >= rewards.minRewardSale;
@@ -497,6 +504,7 @@ export function useCheckout({
   const pointsUsed = points ? typedPoints(pointsText, points.points) : 0;
   const pointsPaid = pointsUsed * loyalty.pointValue;
   const toPay = afterReward - pointsPaid - deposit;
+  const splitOff = form.split !== null && partsSum(form.split) !== toPay;
   /**
    * Rewards are never used with another discount (the owner's rule, H1): turning one on when a
    * price is below the list price asks to put the list prices back first.
@@ -652,6 +660,17 @@ export function useCheckout({
     pointValue: loyalty.pointValue,
     setShare,
     toPay: Math.max(0, toPay),
+    /** The parts no longer add up to what is due. */
+    splitOff,
+    /** The parts chosen (M4): one way only is a normal payment. */
+    setSplit: (parts: PaidParts) => {
+      const ways = paidWays(parts);
+      setForm((f) =>
+        ways.length > 1
+          ? { ...f, split: parts }
+          : { ...f, split: null, method: ways[0] ?? f.method },
+      );
+    },
     // What was typed before the app locked
     restored,
     startOver,

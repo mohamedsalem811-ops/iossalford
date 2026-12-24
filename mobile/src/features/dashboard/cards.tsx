@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Card, HeroCard, Icon, ListGroup, ListRow, Segmented, Stat, Text } from '@/components';
 import { copyReminderTitle } from '@/backup/model';
 import type { OwnerAlert } from '@/domain/alerts';
-import { PAYMENT_LABELS } from '@/domain/checkout';
+import { paidLabel, PAYMENT_LABELS } from '@/domain/payment-parts';
 import { DailyChart } from '@/features/dashboard/daily-chart';
 import { cashVsCredit, type DashboardData } from '@/features/dashboard/model';
 import { RankedList } from '@/features/dashboard/ranked-list';
@@ -353,7 +353,7 @@ export function LatestCard({
             <ListRow
               key={s.id}
               title={s.lines.map((l) => l.name).join('، ')}
-              subtitle={`${formatTime(new Date(s.createdAt))} • ${PAYMENT_LABELS[s.paymentMethod]}${s.customerName ? ` • ${s.customerName}` : ''}`}
+              subtitle={`${formatTime(new Date(s.createdAt))} • ${paidLabel(s)}${s.customerName ? ` • ${s.customerName}` : ''}`}
               value={formatLyd(s.total)}
               onPress={() => onOpenSale(s.id)}
               testID={`latest-${s.id}`}

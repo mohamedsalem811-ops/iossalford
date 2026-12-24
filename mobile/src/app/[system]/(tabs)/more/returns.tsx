@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, View } from 'react-native';
 
 import { Badge, EmptyState, Text } from '@/components';
+import { backText } from '@/domain/payment-parts';
 import {
   deleteReturn,
   getSaleLine,
@@ -241,7 +242,7 @@ function ReturnsRouteScreen() {
             </Text>
             <View style={{ flexDirection: 'row' }}>
               <Badge label={r.saleLineId ? 'من بيعة' : 'بدون فاتورة'} />
-              <Badge label={REFUND_METHOD_LABELS[r.refundMethod]} />
+              <Badge label={backText(r)} />
               {r.overrideReason ? <Badge label="بموافقة المالك" /> : null}
               {r.exchangeSaleId ? <Badge label="استبدال" /> : null}
             </View>

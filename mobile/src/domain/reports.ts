@@ -1,8 +1,8 @@
 import { dayKey, daysInMonth, monthRange, nextDayKey } from '@/lib/dates';
-import { lydToUsd } from '@/lib/money';
+import { divRound, lydToUsd } from '@/lib/money';
 
-import type { PaymentMethod } from './checkout';
 import { allowView, type Ctx } from './context';
+import { noPaid, PAID_SUMS, paidWays, type PaidParts, type PaymentMethod } from './payment-parts';
 import { getRate } from './settings';
 
 /** Financial totals for a set of months. Every report uses this so the numbers always agree. */
@@ -130,14 +130,38 @@ export function breakdown(
     );
   }
   if (by === 'payment') {
-    return ctx.db.all<BreakdownRow>(
-      `SELECT payment_method AS key, sum(total) AS total,
-              (SELECT coalesce(sum(l.quantity), 0) FROM sale_lines l JOIN sales s2 ON s2.id = l.sale_id
-                WHERE s2.payment_method = s.payment_method AND s2.month IN (${m.sql})) AS quantity,
-              sum(total - total_cost) AS profit
-         FROM sales s WHERE month IN (${m.sql}) GROUP BY payment_method ORDER BY total DESC`,
-      [...m.params, ...m.params],
+    // A split sale (M4) is in each of its ways with that part, and its profit shared by the parts;
+    // its main way takes what points or a deposit paid, what rounding leaves, and the pieces.
+    const sales = ctx.db.all<PaidParts & { main: PaymentMethod; t: number; p: number; q: number }>(
+      `SELECT payment_method main, total t, total - total_cost p,
+              paid_cash cash, paid_card card, paid_transfer transfer, paid_credit credit,
+              coalesce((SELECT sum(l.quantity) FROM sale_lines l WHERE l.sale_id = s.id), 0) q
+         FROM sales s WHERE month IN (${m.sql})`,
+      m.params,
     );
+    const rows = new Map<PaymentMethod, BreakdownRow>();
+    const add = (key: PaymentMethod, total: number, profit: number, quantity: number) => {
+      const r = rows.get(key) ?? { key, total: 0, profit: 0, quantity: 0 };
+      rows.set(key, {
+        key,
+        total: r.total + total,
+        profit: r.profit + profit,
+        quantity: r.quantity + quantity,
+      });
+    };
+    for (const s of sales) {
+      let total = s.t;
+      let profit = s.p;
+      for (const way of paidWays(s)) {
+        if (way === s.main) continue;
+        const share = divRound(s.p * s[way], s.t);
+        add(way, s[way], share, 0);
+        total -= s[way];
+        profit -= share;
+      }
+      add(s.main, total, profit, s.q);
+    }
+    return [...rows.values()].sort((a, b) => b.total - a.total);
   }
   const column = { brand: 'l.brand', category: 'l.category', size: 'l.size' }[by];
   return ctx.db.all<BreakdownRow>(
@@ -203,15 +227,12 @@ export function today(ctx: Ctx): Today {
       WHERE s.created_at >= ? AND s.created_at < ?`,
     range,
   )!.q;
-  const byMethod: Record<PaymentMethod, number> = { cash: 0, card: 0, transfer: 0, credit: 0 };
-  for (const r of ctx.db.all<{ m: PaymentMethod; t: number }>(
-    // Money taken today: the part paid with points or by an earlier deposit is not.
-    `SELECT payment_method m, sum(total - points_paid - deposit_used) t FROM sales
-      WHERE created_at >= ? AND created_at < ? GROUP BY payment_method`,
-    range,
-  )) {
-    byMethod[r.m] = r.t;
-  }
+  // Money taken today, each way: the part paid with points or by an earlier deposit is not.
+  const byMethod: Record<PaymentMethod, number> =
+    ctx.db.get<PaidParts>(
+      `SELECT ${PAID_SUMS} FROM sales WHERE created_at >= ? AND created_at < ?`,
+      range,
+    ) ?? noPaid();
   return { total: s.total, profit: s.profit, sales: s.n, pieces, byMethod };
 }
 
