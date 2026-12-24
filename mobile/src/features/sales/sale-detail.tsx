@@ -212,7 +212,7 @@ export function SaleDetail({
               ) : null}
               {left > 0 && mayReturn ? (
                 <Button
-                  title="إرجاع"
+                  title="إرجاع أو استبدال"
                   icon="arrow.uturn.backward"
                   variant="ghost"
                   size="sm"

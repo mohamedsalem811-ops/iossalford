@@ -7,8 +7,8 @@
  *
  * One count is open at a time per system. Pieces nobody counted are left as they are.
  */
-import { latinDigits } from '@/lib/digits';
 import { formatLyd } from '@/lib/money';
+import { searchWhere } from '@/lib/search';
 
 import { logAction } from './activity';
 import {
@@ -130,10 +130,10 @@ export function countSheet(
 ): CountSheetRow[] {
   const where = ['p.archived = 0'];
   const params: (string | number)[] = [countId];
-  const s = clean(latinDigits(search ?? ''));
-  if (s) {
-    where.push('(p.name LIKE ? OR p.sku LIKE ?)');
-    params.push(`%${s}%`, `%${s}%`);
+  const found = searchWhere(search, ['p.name GLOB ?', 'p.sku GLOB ?']);
+  if (found) {
+    where.push(found.sql);
+    params.push(...found.params);
   }
   return ctx.db
     .all<{

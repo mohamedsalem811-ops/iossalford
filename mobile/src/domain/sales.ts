@@ -1,6 +1,7 @@
 import { latinDigits } from '@/lib/digits';
 import { nextDayKey, quarterKey, quarterOf, quarterTitle } from '@/lib/dates';
 import { divRound, formatDinars, formatLyd } from '@/lib/money';
+import { searchWhere } from '@/lib/search';
 
 import type { PaymentMethod } from './checkout';
 import {
@@ -249,12 +250,15 @@ function saleFilter(ctx: Ctx, q: SaleQuery) {
     where.push('s.customer_id = ?');
     params.push(q.customerId);
   }
-  const s = clean(latinDigits(q.search ?? ''));
-  if (s) {
-    where.push(
-      '(s.customer_name LIKE ? OR EXISTS (SELECT 1 FROM sale_lines l WHERE l.sale_id = s.id AND (l.name LIKE ? OR l.sku LIKE ? OR l.brand LIKE ?)))',
-    );
-    params.push(...Array(4).fill(`%${s}%`));
+  const found = searchWhere(q.search, [
+    's.customer_name GLOB ?',
+    ...['name', 'sku', 'brand'].map(
+      (c) => `EXISTS (SELECT 1 FROM sale_lines l WHERE l.sale_id = s.id AND l.${c} GLOB ?)`,
+    ),
+  ]);
+  if (found) {
+    where.push(found.sql);
+    params.push(...found.params);
   }
   return { where: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }

@@ -18,7 +18,7 @@ import {
 } from '@/components';
 import type { Ctx } from '@/domain/context';
 import { displayName, listProducts, type Product } from '@/domain/products';
-import { cartTotal } from '@/domain/cart';
+import { cartTotal, type CartLine } from '@/domain/cart';
 import {
   ApprovalNeeded,
   CreditCodeNeeded,
@@ -44,14 +44,15 @@ import {
 import { PhotoPicker } from '@/features/products/photo-picker';
 import { putCart, useCart } from '@/state/cart';
 import { askCode, askOwner, chooseReason } from '@/staff/approvals';
-import { useActor } from '@/staff/use-can';
+import { useActor, useCan } from '@/staff/use-can';
 import { showError } from '@/features/products/actions';
 import { applyQuery, DEFAULT_QUERY } from '@/features/products/model';
 import { editableDinars, formatLyd } from '@/lib/money';
 import { notifyDataChanged } from '@/state/data-events';
 import { spacing, useTheme } from '@/theme';
 
-import { checkReturn, returnable, RETURN_REASONS } from './model';
+import { ExchangePieces } from './exchange-pieces';
+import { checkReturn, EXCHANGE_REASON, returnable, RETURN_REASONS } from './model';
 import { haptic } from '@/lib/haptics';
 import { useSaveOnce } from '@/hooks/use-save-once';
 
@@ -60,7 +61,8 @@ const PICK_LIMIT = 20;
 /**
  * A return. From a sale line: up to the pieces not yet returned, refunding what the customer paid
  * (or less). Without a sale (sold before the app): pick the piece and type the amount given back.
- * The pieces go back into stock.
+ * The pieces go back into stock. An exchange picks the new piece here (M1), and only the difference
+ * is paid or given back.
  */
 export function ReturnForm({
   ctx,
@@ -94,8 +96,18 @@ export function ReturnForm({
   );
   const [refundMethod, setRefundMethod] = useState<RefundMethod>(ways[0]);
   const owner = useActor()?.kind === 'owner';
+  const maySwap = useCan('sales.create') && !!line;
   const { cart } = useCart(ctx.system);
-  const swapTotal = cartTotal(cart);
+  const [picked, setPicked] = useState<CartLine[]>([]);
+  const [useOpenCart, setUseOpenCart] = useState(false);
+  // The cart may be emptied elsewhere (a sale on the other half of the screen).
+  const fromCart = useOpenCart && cart.length > 0;
+  const fresh = fromCart ? cart : picked;
+  const swapTotal = cartTotal(fresh);
+  const chooseKind = (exchange: boolean) => {
+    setSwap(exchange);
+    setReason((r) => (exchange ? r || EXCHANGE_REASON : r === EXCHANGE_REASON && swap ? '' : r));
+  };
 
   if (saleLineId && !line) return <EmptyState icon="cart" title="البيعة غير موجودة" />;
   const left = line ? returnable(line) : Number.MAX_SAFE_INTEGER;
@@ -125,12 +137,12 @@ export function ReturnForm({
           override,
           refundMethod,
         };
-        if (swap && cart.length) {
+        if (swap) {
           const r = exchange(ctx, {
             ret: input,
-            sale: { cart, paymentMethod: swapMethod, ...extra },
+            sale: { cart: fresh, paymentMethod: swapMethod, ...extra },
           });
-          putCart(ctx.system, []);
+          if (fromCart) putCart(ctx.system, []);
           Alert.alert('تم الاستبدال', differenceText(r.difference));
         } else addReturn(ctx, input);
       } else
@@ -218,6 +230,11 @@ export function ReturnForm({
       Alert.alert('لم يتم الحفظ', 'اختر القطعة المرتجعة');
       return;
     }
+    if (swap && fresh.length === 0) {
+      haptic.error();
+      Alert.alert('لم يتم الحفظ', 'اختر القطعة الجديدة التي يأخذها الزبون.');
+      return;
+    }
     if (!photo) {
       haptic.error();
       Alert.alert('لم يتم الحفظ', 'صوّر القطعة المرتجعة قبل الحفظ.');
@@ -226,13 +243,19 @@ export function ReturnForm({
     return commit();
   };
 
+  // What comes back for the piece: the amount typed by the owner, or what the customer paid.
+  const typedRefund = checkReturn(line ?? null, quantity, owner ? refund : '');
+  const back = line
+    ? ((typedRefund.ok ? typedRefund.refund : undefined) ?? maxRefund(line, quantity))
+    : 0;
+
   const matches = line
     ? []
     : applyQuery(products, { ...DEFAULT_QUERY, search }).slice(0, PICK_LIMIT);
 
   return (
     <>
-      <FormHeader title="مرتجع" onCancel={onDone} onSave={saveOnce} />
+      <FormHeader title={swap ? 'استبدال' : 'مرتجع'} onCancel={onDone} onSave={saveOnce} />
       <KeyboardAwareScrollView
         bottomOffset={KEYBOARD_GAP}
         style={{ flex: 1, backgroundColor: colors.background }}
@@ -309,9 +332,74 @@ export function ReturnForm({
           </Card>
         )}
 
+        {maySwap ? (
+          <Card testID="return-kind">
+            <Text variant="subhead" tone="secondary">
+              ماذا يريد الزبون؟
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <FilterChip
+                label="إرجاع المبلغ"
+                selected={!swap}
+                onPress={() => chooseKind(false)}
+                testID="return-money"
+              />
+              <FilterChip
+                label="استبدال بقطعة أخرى"
+                selected={swap}
+                onPress={() => chooseKind(true)}
+                testID="return-swap"
+              />
+            </View>
+          </Card>
+        ) : null}
+
+        {swap ? (
+          <ExchangePieces
+            ctx={ctx}
+            lines={picked}
+            onChange={setPicked}
+            cart={cart}
+            fromCart={fromCart}
+            onFromCart={setUseOpenCart}
+          />
+        ) : null}
+
+        {line && swap && fresh.length ? (
+          <Card testID="return-exchange">
+            <Text variant="headline" testID="return-difference">
+              {differenceText(swapTotal - back)}
+            </Text>
+            <Text variant="caption" tone="secondary">
+              {`القطعة الجديدة ${formatLyd(swapTotal)}، والمرتجعة ${formatLyd(back)}.`}
+            </Text>
+            {ways[0] === 'debt' ? (
+              <Text variant="caption" tone="secondary" testID="return-swap-credit">
+                بيعة آجل: يُخصم المرتجع من دينها وتُضاف القطعة الجديدة إليه.
+              </Text>
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {(['cash', 'card', 'transfer'] as const).map((m) => (
+                    <FilterChip
+                      key={m}
+                      label={PAYMENT_LABELS[m]}
+                      selected={swapMethod === m}
+                      onPress={() => setSwapMethod(m)}
+                    />
+                  ))}
+                </View>
+                <Text variant="caption" tone="secondary">
+                  يُدفع الفرق أو يُعاد بهذه الطريقة فقط، وقيمة القطعة المرتجعة تُحسب منها.
+                </Text>
+              </>
+            )}
+          </Card>
+        ) : null}
+
         <Card>
           <Text variant="subhead" tone="secondary">
-            الكمية
+            {swap ? 'الكمية المرتجعة' : 'الكمية'}
           </Text>
           <Stepper value={quantity} onChange={setQuantity} max={left} testID="return-quantity" />
           {owner || !line ? (
@@ -349,7 +437,7 @@ export function ReturnForm({
           />
         </Card>
 
-        {swap && cart.length ? null : (
+        {swap ? null : (
           <Card testID="return-method">
             <Text variant="subhead" tone="secondary">
               طريقة إعادة المبلغ
@@ -425,51 +513,12 @@ export function ReturnForm({
           />
         </Card>
 
-        {line && cart.length ? (
-          <Card testID="return-exchange">
-            <FilterChip
-              label={`استبدال بما في السلة: ${cart.length} قطعة بـ ${formatLyd(swapTotal)}`}
-              selected={swap}
-              onPress={() => setSwap((v) => !v)}
-              testID="return-swap"
-            />
-            {swap ? (
-              <>
-                <Text variant="subhead" testID="return-difference">
-                  {differenceText(swapTotal - maxRefund(line, quantity))}
-                </Text>
-                {ways[0] === 'debt' ? (
-                  <Text variant="caption" tone="secondary" testID="return-swap-credit">
-                    بيعة آجل: يُخصم المرتجع من دينها وتُضاف القطعة الجديدة إليه.
-                  </Text>
-                ) : (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                    {(['cash', 'card', 'transfer'] as const).map((m) => (
-                      <FilterChip
-                        key={m}
-                        label={PAYMENT_LABELS[m]}
-                        selected={swapMethod === m}
-                        onPress={() => setSwapMethod(m)}
-                      />
-                    ))}
-                  </View>
-                )}
-                {ways[0] === 'debt' ? null : (
-                  <Text variant="caption" tone="secondary">
-                    يُدفع الفرق أو يُعاد بهذه الطريقة فقط، وقيمة القطعة المرتجعة تُحسب منها.
-                  </Text>
-                )}
-              </>
-            ) : null}
-          </Card>
-        ) : null}
-
         <Card>
           <Text variant="caption" tone="secondary">
             تعود القطع إلى المخزون عند الحفظ.
           </Text>
           <Button
-            title={swap && cart.length ? 'حفظ الاستبدال' : 'حفظ المرتجع'}
+            title={swap ? 'حفظ الاستبدال' : 'حفظ المرتجع'}
             icon="checkmark.circle.fill"
             fullWidth
             onPress={saveOnce}

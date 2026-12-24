@@ -1,5 +1,6 @@
 import { latinDigits } from '@/lib/digits';
 import { usdToLyd } from '@/lib/money';
+import { searchWhere } from '@/lib/search';
 
 import { ensureBrand } from './brands';
 import { allow, clean, nowStamp, RuleError, type Ctx, who } from './context';
@@ -495,13 +496,13 @@ export type ProductQuery = {
 export function listProducts(ctx: Ctx, q: ProductQuery = {}): Product[] {
   const where: string[] = ['p.archived = ?'];
   const params: (string | number)[] = [q.archived ? 1 : 0];
-  const search = clean(latinDigits(q.search ?? ''));
-  if (search) {
-    where.push(
-      '(p.name LIKE ? OR p.sku LIKE ? OR b.name LIKE ? OR p.color LIKE ? OR p.specs LIKE ?)',
-    );
-    const like = `%${search}%`;
-    params.push(like, like, like, like, like);
+  const found = searchWhere(
+    q.search,
+    ['p.name', 'p.sku', 'b.name', 'p.color', 'p.specs'].map((c) => `${c} GLOB ?`),
+  );
+  if (found) {
+    where.push(found.sql);
+    params.push(...found.params);
   }
   if (q.brandId !== undefined) {
     if (q.brandId === null) where.push('p.brand_id IS NULL');

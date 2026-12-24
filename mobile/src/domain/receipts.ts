@@ -1,4 +1,4 @@
-import { latinDigits } from '@/lib/digits';
+import { searchWhere } from '@/lib/search';
 import type { SystemId } from '@/theme';
 
 import {
@@ -376,12 +376,16 @@ function receiptFilter(ctx: Ctx, q: ReceiptQuery) {
   const v = visible(ctx);
   const where: string[] = [v.sql];
   const params: string[] = [...v.params];
-  const s = clean(latinDigits(q.search ?? ''));
-  if (s) {
-    where.push(
-      `(r.receipt_no LIKE ? OR r.customer LIKE ? OR EXISTS (SELECT 1 FROM receipt_items i WHERE i.receipt_id = r.id AND (i.name LIKE ? OR i.brand LIKE ? OR i.code LIKE ?)))`,
-    );
-    params.push(...Array(5).fill(`%${s}%`));
+  const found = searchWhere(q.search, [
+    'r.receipt_no GLOB ?',
+    'r.customer GLOB ?',
+    ...['name', 'brand', 'code'].map(
+      (c) => `EXISTS (SELECT 1 FROM receipt_items i WHERE i.receipt_id = r.id AND i.${c} GLOB ?)`,
+    ),
+  ]);
+  if (found) {
+    where.push(found.sql);
+    params.push(...found.params);
   }
   if (q.month) {
     where.push('substr(r.created_at, 1, 7) = ?');

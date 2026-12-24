@@ -22,7 +22,8 @@ export const returnable = (l: Pick<SaleLine, 'quantity' | 'returned'>) =>
   Math.max(0, l.quantity - l.returned);
 
 /** Ready-made reasons for a return; any reason can be typed. */
-export const RETURN_REASONS = ['عيب في القطعة', 'تغيير رأي', 'المقاس', 'استبدال'];
+export const EXCHANGE_REASON = 'استبدال';
+export const RETURN_REASONS = ['عيب في القطعة', 'تغيير رأي', 'المقاس', EXCHANGE_REASON];
 
 /**
  * The return form: the refund as typed (empty means what the customer paid), never more than

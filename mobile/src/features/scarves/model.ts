@@ -12,6 +12,7 @@ import {
 import type { BrandFilter, SortOrder, StockFilter } from '@/features/products/model';
 import { latinDigits, parseInteger, parseThousandths } from '@/lib/digits';
 import { editableDinars, formatDinars } from '@/lib/money';
+import { matchesSearch } from '@/lib/search';
 
 export type DesignQuery = {
   search: string;
@@ -52,7 +53,6 @@ const ORDER: Record<SortOrder, (a: ScarfDesign, b: ScarfDesign) => number> = {
 
 /** The system's designs after search (name, brand, colour or any size's code), filters and sort. */
 export function applyDesignQuery(products: Product[], q: DesignQuery): ScarfDesign[] {
-  const search = latinDigits(q.search).trim().toLowerCase();
   return groupDesigns(products)
     .filter((d) => {
       const first = d.sizes[0];
@@ -66,10 +66,12 @@ export function applyDesignQuery(products: Product[], q: DesignQuery): ScarfDesi
         const state = designStock(d);
         if (q.stock === 'attention' ? state === 'ok' : state !== q.stock) return false;
       }
-      if (!search) return true;
-      return [first.name, first.brand, first.color, ...d.sizes.map((s) => s.sku)].some((f) =>
-        f?.toLowerCase().includes(search),
-      );
+      return matchesSearch(q.search, [
+        first.name,
+        first.brand,
+        first.color,
+        ...d.sizes.map((s) => s.sku),
+      ]);
     })
     .sort(ORDER[q.sort]);
 }

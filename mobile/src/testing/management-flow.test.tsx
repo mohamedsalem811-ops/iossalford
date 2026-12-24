@@ -21,6 +21,7 @@ import { checkout } from '@/domain/checkout';
 import type { Ctx } from '@/domain/context';
 import { getProduct, saveProduct } from '@/domain/products';
 import { getSale, listReturns, listSales } from '@/domain/sales';
+import { getCart, putCart } from '@/state/cart';
 import { routeStubs } from '@/testing/route-stubs';
 
 // The camera: a photo is "taken" at once (phase S4 returns need one).
@@ -237,4 +238,66 @@ it('records a return of a piece sold before the app, with the amount given back'
     },
   ]);
   expect(getProduct(ctx(), ring)!.stock).toBe(6);
+});
+
+describe('an exchange picks the new piece in the form (M1)', () => {
+  let chain = 0;
+  let line = 0;
+  beforeAll(() => {
+    chain = saveProduct(ctx(), {
+      name: 'Chain',
+      category: 'سلاسل',
+      price: 500_000,
+      cost: 300_000,
+      stock: 4,
+    });
+    const cart = addToCart([], getProduct(ctx(), ring)!, 'Ring', 2) as { cart: CartLine[] };
+    const sale = checkout(ctx(), { ...cart, paymentMethod: 'cash' }).saleId;
+    line = getSale(ctx(), sale)!.lines[0].id;
+  });
+  afterEach(() => putCart('jewelry', []));
+
+  const conditions = async () => {
+    await fireEvent.press(screen.getByText('الكاميرا'));
+    await fireEvent.press(await screen.findByTestId('cond-yes-0'));
+    await fireEvent.press(screen.getByTestId('cond-yes-1'));
+  };
+
+  it('with an empty cart: chosen by name, the difference shown, both saved', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderRouter(routes, { initialUrl: `/jewelry/return/${line}` });
+    await fireEvent.press(await screen.findByTestId('return-swap'));
+    expect(screen.queryByTestId('return-method')).toBeNull();
+    await conditions();
+    await fireEvent.press(screen.getByTestId('return-save'));
+    expect(alert).toHaveBeenLastCalledWith(
+      'لم يتم الحفظ',
+      'اختر القطعة الجديدة التي يأخذها الزبون.',
+    );
+    await fireEvent.changeText(screen.getByTestId('exchange-search'), 'chain');
+    expect(screen.queryByTestId('exchange-pick-Ring')).toBeNull();
+    await fireEvent.press(screen.getByTestId('exchange-pick-Chain'));
+    expect(screen.getByTestId('return-difference')).toHaveTextContent('يدفع الزبون الفرق 150 د.ل');
+    await fireEvent.press(screen.getByTestId('return-save'));
+    expect(alert).toHaveBeenLastCalledWith('تم الاستبدال', 'يدفع الزبون الفرق 150 د.ل');
+    expect(getProduct(ctx(), chain)!.stock).toBe(3);
+    expect(listReturns(ctx())[0]).toMatchObject({ refund: 350_000, reason: 'استبدال' });
+  });
+
+  it('leaves another customer’s open cart alone, unless its button is used', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const open = addToCart([], getProduct(ctx(), chain)!, 'Chain', 2) as { cart: CartLine[] };
+    putCart('jewelry', open.cart);
+    await renderRouter(routes, { initialUrl: `/jewelry/return/${line}` });
+    await fireEvent.press(await screen.findByTestId('return-swap'));
+    expect(screen.queryByTestId('return-difference')).toBeNull();
+    await fireEvent.press(screen.getByTestId('exchange-use-cart'));
+    expect(screen.getByTestId('return-difference')).toHaveTextContent('يدفع الزبون الفرق 650 د.ل');
+    await fireEvent.press(screen.getByTestId('exchange-pick-other'));
+    await fireEvent.press(screen.getByTestId('exchange-pick-Chain'));
+    await conditions();
+    await fireEvent.press(screen.getByTestId('return-save'));
+    expect(alert).toHaveBeenLastCalledWith('تم الاستبدال', 'يدفع الزبون الفرق 150 د.ل');
+    expect(getCart('jewelry')).toEqual(open.cart);
+  });
 });
