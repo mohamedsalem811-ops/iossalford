@@ -1171,7 +1171,7 @@ After phase L was merged, the whole app was checked again: every test, the speed
 
 Asked for by the owner on 2026-12-24 after a study of the whole app. The shop sells mainly on the iPad, so device sync stays out and each screen is designed for the iPad first.
 
-- **M1 Small fixes** (built 2026-12-24, on the branch; no database or native change, so it can go as an instant update with the owner's OK):
+- **M1 Small fixes** (built 2026-12-24; no database or native change). M1, M2 and M3 were sent to the installed app as one instant update on 2026-12-24 with the owner's OK:
   - **M1.1 Search:** every search finds a word however it is written (أ إ آ ا, ة ه, ى ي, tashkeel) and in any order (`src/lib/search.ts`). Customer suggestions prefer the words as typed. A phone typed in small groups still finds nobody for someone who may not see the numbers.
   - **M1.2 Exchange:** the return form asks «إرجاع المبلغ» or «استبدال بقطعة أخرى» first; the new piece is picked in the form, and the open cart is used only when its button is pressed. The difference shows beside the new piece and counts a smaller refund typed by the owner.
   - **M1.3 Reading order and switching:** a line with Arabic in it is always read from the right, even when it starts with a code or brand; + and − are on the same sides in the cart and the product form; «التبديل إلى …» opens the other system's PIN at once and locks the one left.
