@@ -413,14 +413,26 @@ function MoreStep({ c, onDone }: { c: Checkout; onDone: () => void }) {
 /** What is left to pay, in dinars and dollars, above a step's button. */
 function ToPay({ c }: { c: Checkout }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: spacing.sm,
+      }}>
       <View>
         <Text variant="headline">المطلوب</Text>
         <Text variant="caption" tone="secondary" testID="checkout-usd">
           {formatUsd(lydToUsd(c.toPay, c.rate))}
         </Text>
       </View>
-      <Text variant="hero" tone="accent" numberOfLines={1} testID="checkout-total">
+      <Text
+        variant="hero"
+        tone="accent"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{ flexShrink: 1 }}
+        testID="checkout-total">
         {formatLyd(c.toPay)}
       </Text>
     </View>
