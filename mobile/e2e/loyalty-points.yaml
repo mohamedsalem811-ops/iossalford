@@ -73,6 +73,7 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
@@ -83,8 +84,9 @@ appId: com.salford.pos
 - inputText: 'Huda'
 - tapOn:
     id: 'keyboard.toolbar.done'
+- runFlow: subflows/checkout-customer-close.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:
@@ -111,25 +113,47 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
-- tapOn:
-    id: 'checkout-phone'
-- inputText: '0912345678'
-- tapOn:
-    id: 'keyboard.toolbar.done'
 - runFlow:
-    file: subflows/scroll-form.yaml
+    when:
+      true: ${DEVICE != 'iPad'}
+    commands:
+      - tapOn:
+          id: 'checkout-phone'
+      - inputText: '0912345678'
+      - tapOn:
+          id: 'keyboard.toolbar.done'
+# iPad: found by typing her number in the panel's search, then picked.
+- runFlow:
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - tapOn:
+          id: 'checkout-customer'
+      - tapOn:
+          id: 'checkout-customer-search'
+      - inputText: '0912345678'
+      - tapOn:
+          id: 'keyboard.toolbar.done'
+      - takeScreenshot: ${DEVICE}-checkout-customer-search
+      - tapOn:
+          id: 'checkout-customer-[0-9]+'
+- runFlow:
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-points-max'
 - tapOn:
     id: 'checkout-points-max'
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - assertVisible:
     id: 'checkout-points-paid'
     text: '− 3.5 د.ل'
-- assertVisible: '.*تأكيد البيع • 346.5 د.ل.*'
+- runFlow:
+    file: subflows/checkout-amount.yaml
+    env:
+      AMOUNT: '346.5'
 - takeScreenshot: ${DEVICE}-checkout-points
 - tapOn:
     id: 'checkout-confirm'

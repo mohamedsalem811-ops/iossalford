@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert } from 'react-native';
 
-import { firstBackup, lastCopied, saveBackup } from '@/backup/store';
+import { firstBackup, lastCopied } from '@/backup/store';
 import { errorBoundary } from '@/components/error-screen';
 import { acknowledgeAlert, type OwnerAlert } from '@/domain/alerts';
 import type { Ctx } from '@/domain/context';
@@ -26,10 +26,11 @@ import { haptic } from '@/lib/haptics';
 import { sectionHref } from '@/features/management/management-menu';
 import { promptRate } from '@/features/settings/rate';
 import { monthKey, type MonthKey } from '@/lib/dates';
-import { logError } from '@/lib/error-log';
 import { DashboardScreen } from '@/screens/dashboard';
 import { notifyDataChanged, useOnDataChanged } from '@/state/data-events';
-import { openOutside, useLock } from '@/state/lock';
+import { openOutside } from '@/state/lock';
+import { useLayout } from '@/hooks/use-layout';
+import { useLeaveSystem } from '@/hooks/use-leave-system';
 import { useCtx } from '@/state/system-db';
 import { readMySales } from '@/features/dashboard/my-sales';
 import { EmployeeHomeScreen } from '@/screens/employee-home';
@@ -47,17 +48,8 @@ export default function Home() {
 
 /** The logo's menu: switch system or lock, saving a backup first. */
 function useSystemMenu() {
-  const ctx = useCtx();
-  const system = ctx.system;
-  const { lock } = useLock();
-  /** Leaving the system by hand saves a backup too (skipped when nothing changed). */
-  const backupNow = () => {
-    try {
-      saveBackup(ctx, 'auto');
-    } catch (error) {
-      logError('نسخة عند القفل أو التبديل', error);
-    }
-  };
+  const { system } = useCtx();
+  const { switchSystem, lockSystem } = useLeaveSystem();
   return () =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
@@ -65,14 +57,8 @@ function useSystemMenu() {
         cancelButtonIndex: 2,
       },
       (i) => {
-        if (i === 0) {
-          backupNow();
-          router.replace('/');
-        }
-        if (i === 1) {
-          backupNow();
-          lock();
-        }
+        if (i === 0) switchSystem();
+        if (i === 1) lockSystem();
       },
     );
 }
@@ -101,7 +87,7 @@ function useShortcuts() {
       : undefined,
     onReturn: mayReturn ? () => router.push(sectionHref('returnFind', system)) : undefined,
     onDebtPayment: mayPay ? () => router.push(sectionHref('debts', system)) : undefined,
-    onCustomer: () => router.push(sectionHref('customers', system)),
+    onCustomer: () => router.push({ pathname: '/[system]/customers', params: { system } }),
   };
 }
 
@@ -298,13 +284,16 @@ function Dashboard() {
   const ctx = useCtx();
   const system = ctx.system;
   const [month, setMonth] = useState<MonthKey>(() => monthKey(ctx.now()));
+  // iPad's home always shows this month, also after midnight on the last day; other months are on
+  // its own page.
+  const wide = useLayout().dashboardColumns > 1;
   const read = useCallback(
     () =>
-      readDashboard(ctx, month, {
+      readDashboard(ctx, wide ? monthKey(ctx.now()) : month, {
         lastCopied: lastCopied(system),
         firstBackup: firstBackup(system),
       }),
-    [ctx, month, system],
+    [ctx, month, system, wide],
   );
   const [data, setData] = useState(read);
   // The emergency password is in the Keychain (K review): read with the figures, kept apart.
@@ -346,6 +335,9 @@ function Dashboard() {
         onOpenSetup: () => router.push({ pathname: '/[system]/more/loyalty', params: { system } }),
         onOpenStaff: () => router.push({ pathname: '/[system]/more/staff', params: { system } }),
         onOpenBackup: () => router.push(sectionHref('backup', system)),
+        onOpenShift: () => router.push(sectionHref('shift', system)),
+        onOpenShifts: () => router.push(sectionHref('shifts', system)),
+        onOpenMonth: () => router.push(sectionHref('month', system)),
         onOpenDay: () => router.push(sectionHref('daySummary', system)),
         onOpenProducts: () => router.push({ pathname: '/[system]/products', params: { system } }),
         onOpenAlert: (alert) => showAlert(ctx, alert, refresh),

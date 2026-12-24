@@ -60,7 +60,7 @@ appId: com.salford.pos
     id: 'cart-checkout'
 # The discount line is in the totals, just above the confirm button at the end of the form.
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - assertVisible: '.*يحتاج موافقة المالك'

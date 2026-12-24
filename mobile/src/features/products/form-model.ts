@@ -11,6 +11,7 @@ import {
 } from '@/domain/products';
 import { parseHundredths, parseInteger, parseThousandths } from '@/lib/digits';
 import { editableDinars, editableUsd, usdToLyd } from '@/lib/money';
+import { matchesSearch } from '@/lib/search';
 import type { SystemId } from '@/theme';
 
 export type Currency = 'lyd' | 'usd';
@@ -134,7 +135,5 @@ export function formToInput(f: ProductForm, id?: number): ProductInput {
 /** Up to 10 of the shop's brands containing what is typed (all of them when nothing is typed). */
 export function brandSuggestions(brands: string[], typed: string): string[] {
   const q = typed.trim().toLowerCase();
-  return brands
-    .filter((b) => b.toLowerCase() !== q && (q === '' || b.toLowerCase().includes(q)))
-    .slice(0, 10);
+  return brands.filter((b) => b.toLowerCase() !== q && matchesSearch(q, [b])).slice(0, 10);
 }

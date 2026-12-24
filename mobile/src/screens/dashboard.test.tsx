@@ -8,6 +8,9 @@ import { displayName, getProduct, saveProduct } from '@/domain/products';
 import { setRate } from '@/domain/settings';
 import { makeCtx, type TestCtx } from '@/domain/testing/ctx';
 import { readDashboard } from '@/features/dashboard/model';
+import { openShift } from '@/domain/shifts';
+import { OWNER } from '@/staff/model';
+import { setActor } from '@/state/session';
 import { renderScreen } from '@/testing/render';
 
 import { DashboardScreen, type DashboardActions } from './dashboard';
@@ -285,15 +288,88 @@ describe('the dashboard', () => {
   });
 });
 
-it('lays the cards out in three columns on a wide iPad', async () => {
-  mockColumns = 3;
-  await renderScreen(
-    <DashboardScreen
-      system="jewelry"
-      data={readDashboard(ctx, '2026-11', noBackup)}
-      actions={actions()}
-    />,
-  );
-  expect(screen.getByTestId('by-category')).toBeOnTheScreen();
-  expect(screen.getByTestId('stock-summary')).toBeOnTheScreen();
+describe('the iPad’s home, on one screen (M3)', () => {
+  const open = async (a = actions(), backup: Parameters<typeof readDashboard>[2] = noBackup) => {
+    mockColumns = 3;
+    setActor(OWNER);
+    await renderScreen(
+      <DashboardScreen system="jewelry" data={readDashboard(ctx, '2026-11', backup)} actions={a} />,
+    );
+    return a;
+  };
+
+  it('shows today, the month and the shift, with the profit hidden until asked for', async () => {
+    const a = { ...(await open({ ...actions(), onOpenMonth: jest.fn(), onOpenShift: jest.fn() })) };
+    expect(screen.getByTestId('today-total')).toHaveTextContent('950 د.ل');
+    expect(screen.getByTestId('today-count')).toHaveTextContent('بيعتان • قطع: 2');
+    expect(screen.getByTestId('today-cash')).toHaveTextContent('350');
+    expect(screen.getByTestId('today-credit')).toHaveTextContent('600');
+    expect(screen.getByTestId('home-net-sales')).toHaveTextContent(/1,300 د\.ل/);
+    expect(screen.getByTestId('today-profit')).toHaveTextContent('••••');
+    expect(screen.getByTestId('home-net-profit')).not.toHaveTextContent(/د\.ل/);
+    expect(screen.getByLabelText('الربح الصافي، مخفي، بعد المصروفات')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('home-profit-toggle'));
+    // 950 sold today at a cost of 500; 1,300 in the month at 700, less 100 of rent.
+    expect(screen.getByTestId('today-profit')).toHaveTextContent('450');
+    expect(screen.getByTestId('home-net-profit')).toHaveTextContent(/500 د\.ل/);
+    // The chart and the lists are on the month's page.
+    expect(screen.queryByTestId('latest-sales')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-month'));
+    expect(a.onOpenMonth).toHaveBeenCalled();
+    expect(screen.getByTestId('home-shift')).toHaveTextContent(
+      'لا وردية مفتوحةافتحها لعدّ نقد الدرج',
+    );
+    await fireEvent.press(screen.getByTestId('home-shift-open'));
+    expect(a.onOpenShift).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('today-summary'));
+    expect(a.onOpenDay).toHaveBeenCalled();
+  });
+
+  it('puts everything to do in one list, what can lose data first', async () => {
+    const a = await open(
+      { ...actions(), onOpenSetup: jest.fn() },
+      { lastCopied: null, firstBackup: new Date(2026, 9, 1) },
+    );
+    const ids = screen
+      .getAllByTestId(/^(attention|alert|order-reminder|repair-reminder|gift-reminder)-/)
+      .map((x) => x.props.testID as string);
+    expect(ids[0]).toBe('attention-backup');
+    expect(ids).toEqual(expect.arrayContaining(['attention-debts', 'attention-stock']));
+    expect(screen.getByTestId('home-todo-count')).toHaveTextContent(String(ids.length));
+    await fireEvent.press(screen.getByTestId('attention-debts'));
+    expect(a.onOpenDebts).toHaveBeenCalled();
+  });
+
+  it('shows the owner’s open shift with its drawer, and an employee’s by name', async () => {
+    ctx.setNow(new Date(2026, 10, 9, 10, 5));
+    openShift({ ...ctx, actor: { kind: 'employee', id: 'e1', name: 'هدى' } }, 100_000);
+    const a = await open({ ...actions(), onOpenShifts: jest.fn() });
+    expect(screen.getByTestId('home-shift')).toHaveTextContent(
+      'وردية هدى مفتوحة منذ 10:05في الدرج 100 د.ل',
+    );
+    await fireEvent.press(screen.getByTestId('home-shift-open'));
+    expect(a.onOpenShifts).toHaveBeenCalled();
+    openShift(ctx, 50_000);
+    expect(readDashboard(ctx, '2026-11', noBackup).shift).toMatchObject({
+      mine: true,
+      drawer: 50_000,
+    });
+  });
+
+  it('keeps the other shortcuts behind +', async () => {
+    const a = await open();
+    await fireEvent.press(screen.getByTestId('quick-sale'));
+    expect(a.onNewSale).toHaveBeenCalled();
+    expect(screen.queryByTestId('quick-product')).toBeNull();
+    await fireEvent.press(screen.getByTestId('quick-more'));
+    await fireEvent.press(screen.getByTestId('quick-product'));
+    expect(a.onNewProduct).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('quick-more'));
+    await fireEvent.press(screen.getByTestId('quick-receipt'));
+    expect(a.onNewReceipt).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('dashboard-system'));
+    expect(a.onSystemMenu).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('rate-row'));
+    expect(a.onEditRate).toHaveBeenCalled();
+  });
 });

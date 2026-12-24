@@ -3,15 +3,16 @@ import { useMemo, useState } from 'react';
 
 import { View } from 'react-native';
 
-import { EmptyState, SplitView } from '@/components';
+import { EmptyState, ScanCamera } from '@/components';
+import { PanelBeside } from '@/components/split-view';
 import { sectionHref } from '@/features/management/management-menu';
 import { useSellLock } from '@/features/sale/sell-lock';
 import { BelowHeader } from '@/components/below-header';
 import { listForSale } from '@/domain/reserved';
 import { firstOfEachDesign, useProducts } from '@/features/products/use-products';
-import { addPiece } from '@/features/sale/actions';
-import { CartView } from '@/features/sale/cart-view';
+import { addPiece, addScanned } from '@/features/sale/actions';
 import { DEFAULT_SALE_QUERY, type SaleItem, type SaleQuery } from '@/features/sale/model';
+import { SalePanel } from '@/features/sale/sale-panel';
 import { SaleGrid } from '@/features/sale/sale-grid';
 import { useLayout } from '@/hooks/use-layout';
 import { useCart } from '@/state/cart';
@@ -19,12 +20,13 @@ import { useCtx } from '@/state/system-db';
 import { errorBoundary } from '@/components/error-screen';
 import { useSearchShortcut } from '@/lib/key-commands';
 import { haptic } from '@/lib/haptics';
+import { useScanner } from '@/lib/scanner';
 import { typed } from '@/lib/typing';
 
 /**
  * Selling: search, brand and category, then the products as a grid. Tap adds one piece (a scarf
- * opens its sizes); long-press chooses quantity and price. On a wide iPad the cart stays open
- * beside the products; otherwise the cart bar above the tabs opens it.
+ * opens its sizes); long-press chooses quantity and price. On iPad the sale is made in
+ * the panel beside the products, from the cart to the receipt (M2); otherwise the cart bar above the tabs opens it.
  */
 export default function SaleRoute() {
   const ctx = useCtx();
@@ -41,6 +43,16 @@ export default function SaleRoute() {
   // An employee sells only with a shift open (S5, I3).
   const locked = useSellLock(ctx);
   const { cartBeside } = useLayout();
+  // The camera window (M4), and what its last scan added. A Bluetooth scanner needs no window.
+  const [camera, setCamera] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const scan = (code: string) => setNote(addScanned(ctx, code));
+  useScanner(({ code }) => {
+    // A search bar in use took the code's letters too.
+    searchRef.current?.clearText();
+    setQuery((q) => ({ ...q, search: '' }));
+    scan(code);
+  }, !locked);
 
   const openSizes = (designId: string) =>
     router.push({ pathname: '/[system]/sizes/[id]', params: { system, id: designId } });
@@ -55,19 +67,25 @@ export default function SaleRoute() {
           params: { system, id: String(item.product.id) },
         });
   };
-  const checkout = () => router.push({ pathname: '/[system]/checkout', params: { system } });
+  const openReceipt = (id: number) =>
+    router.push({ pathname: '/[system]/receipt/[id]', params: { system, id: String(id) } });
 
   const grid = (
-    <SaleGrid
-      system={system}
-      products={forSaleList}
-      brandImages={data.brandImages}
-      query={query}
-      onQuery={setQuery}
-      cart={cart}
-      onTap={onTap}
-      onLongPress={onLongPress}
-    />
+    <View style={{ flex: 1 }}>
+      {camera && !locked ? (
+        <ScanCamera onCode={scan} onClose={() => setCamera(false)} note={note} />
+      ) : null}
+      <SaleGrid
+        system={system}
+        products={forSaleList}
+        brandImages={data.brandImages}
+        query={query}
+        onQuery={setQuery}
+        cart={cart}
+        onTap={onTap}
+        onLongPress={onLongPress}
+      />
+    </View>
   );
 
   return (
@@ -86,6 +104,17 @@ export default function SaleRoute() {
         onCancelButtonPress={() => setQuery((q) => ({ ...q, search: '' }))}
       />
       <Stack.Toolbar placement="right">
+        {locked ? null : (
+          <Stack.Toolbar.Button
+            icon="barcode.viewfinder"
+            accessibilityLabel="مسح الباركود"
+            onPress={() => {
+              setNote(null);
+              setCamera((on) => !on);
+            }}>
+            مسح
+          </Stack.Toolbar.Button>
+        )}
         <Stack.Toolbar.Button
           icon="square.stack.3d.up"
           accessibilityLabel="إضافة طقم"
@@ -105,7 +134,7 @@ export default function SaleRoute() {
             />
           </View>
         ) : cartBeside ? (
-          <SplitView list={<CartView ctx={ctx} embedded onCheckout={checkout} />} detail={grid} />
+          <PanelBeside panel={<SalePanel ctx={ctx} onReceipt={openReceipt} />}>{grid}</PanelBeside>
         ) : (
           grid
         )}

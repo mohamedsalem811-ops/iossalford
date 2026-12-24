@@ -41,6 +41,18 @@ import {
   type GiftInput,
 } from './marketing';
 import { countText, PURCHASES_LEFT } from '@/lib/arabic-count';
+import {
+  isSplit,
+  mainWay,
+  noPaid,
+  paidText,
+  paidWays,
+  partsProblem,
+  PAYMENT_LABELS,
+  PAYMENT_METHODS,
+  type PaidParts,
+  type PaymentMethod,
+} from './payment-parts';
 import { displayName, getProduct, moveStock, type Product } from './products';
 import { deliveredBy, depositReceiptNos, orderForDelivery, type Order } from './orders';
 import { reservedOf } from './reserved';
@@ -51,16 +63,8 @@ import { actorKey, actorName } from '@/staff/model';
 import { logAction } from './activity';
 import { formatLyd } from '@/lib/money';
 
-export { CreditCodeNeeded };
-
-export const PAYMENT_METHODS = ['cash', 'card', 'transfer', 'credit'] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
-  cash: 'كاش',
-  card: 'بطاقة',
-  transfer: 'تحويل',
-  credit: 'آجل',
-};
+export { CreditCodeNeeded, PAYMENT_LABELS, PAYMENT_METHODS };
+export type { PaymentMethod };
 
 export class CheckoutError extends RuleError {
   constructor(public readonly problems: CartProblem[]) {
@@ -106,6 +110,11 @@ export function discountMessage(d: CartDiscount, p: Policies): string {
 export type CheckoutInput = {
   cart: CartLine[];
   paymentMethod: PaymentMethod;
+  /**
+   * Split payment (M4): what is paid each way, adding up exactly to what is due (the total less a
+   * deposit and points). One way only is a normal sale. Used instead of `paymentMethod`.
+   */
+  parts?: Partial<PaidParts>;
   customer?: { name?: string; phone?: string; area?: string; details?: SaleCustomerDetails };
   note?: string;
   template?: TemplateId;
@@ -149,7 +158,11 @@ export type CheckoutResult = { saleId: number; receipt: Receipt; total: number }
 export function checkout(ctx: Ctx, input: CheckoutInput): CheckoutResult {
   const seller = allow(ctx, 'sales.create');
   const c = input.customer ?? {};
-  if (input.paymentMethod === 'credit' && !hasIdentity(c.name, c.phone)) {
+  const split: PaidParts | null = input.parts ? { ...noPaid(), ...input.parts } : null;
+  const method = split && paidWays(split).length ? mainWay(split) : input.paymentMethod;
+  // Something of this sale goes on her account.
+  const onCredit = method === 'credit' || (split?.credit ?? 0) > 0;
+  if (onCredit && !hasIdentity(c.name, c.phone)) {
     throw new CheckoutError([{ kind: 'credit-needs-customer' }]);
   }
   return ctx.db.transaction(() => {
@@ -194,7 +207,7 @@ export function checkout(ctx: Ctx, input: CheckoutInput): CheckoutResult {
     }
     // Credit by an employee needs the owner's code (rule B): asked first, so that no other
     // approval is used up by a sale still waiting for it; the code itself is used up last.
-    const needsCredit = input.paymentMethod === 'credit' && seller.kind !== 'owner';
+    const needsCredit = onCredit && seller.kind !== 'owner';
     if (needsCredit && !input.creditApproval) throw new CreditCodeNeeded();
     let approvedBy: string | null = null;
     if (seller.kind !== 'owner' && needsApproval(discount)) {
@@ -304,7 +317,7 @@ export function checkout(ctx: Ctx, input: CheckoutInput): CheckoutResult {
       [
         stamp,
         nowMonth(ctx),
-        input.paymentMethod,
+        method,
         customerId,
         customerName,
         clean(input.note),
@@ -327,11 +340,20 @@ export function checkout(ctx: Ctx, input: CheckoutInput): CheckoutResult {
     // Points pay only what is left after the deposit.
     const pointsPaid = redeemOnSale(
       ctx,
-      { id: saleId, customerId, total: total - depositUsed, method: input.paymentMethod },
+      { id: saleId, customerId, total: total - depositUsed, method: onCredit ? 'credit' : method },
       input.points ?? 0,
     );
     if (pointsPaid > 0)
       ctx.db.run('UPDATE sales SET points_paid = ? WHERE id = ?', [pointsPaid, saleId]);
+    // What is paid each way: the whole of what is due, one way or split (M4).
+    const due = total - depositUsed - pointsPaid;
+    const paid = split ?? { ...noPaid(), [method]: due };
+    const wrong = partsProblem(paid, due);
+    if (wrong) throw new RuleError(wrong);
+    ctx.db.run(
+      'UPDATE sales SET paid_cash = ?, paid_card = ?, paid_transfer = ?, paid_credit = ? WHERE id = ?',
+      [paid.cash, paid.card, paid.transfer, paid.credit, saleId],
+    );
     if (rewardOff > 0)
       ctx.db.run('UPDATE sales SET reward_off = ? WHERE id = ?', [rewardOff, saleId]);
     if (birthdayOff > 0)
@@ -345,19 +367,12 @@ export function checkout(ctx: Ctx, input: CheckoutInput): CheckoutResult {
     const friendPoints =
       customerId && friendStatus(ctx, customerId)
         ? rewardReferrer(ctx, customerId, saleId, total - pointsPaid, {
-            credit: input.paymentMethod === 'credit',
+            credit: onCredit,
           })
         : 0;
     if (input.gift && customerId) saveGift(ctx, customerId, saleId, input.gift);
-    earnOnSale(ctx, {
-      id: saleId,
-      customerId,
-      paid: total - pointsPaid,
-      method: input.paymentMethod,
-    });
-    // A credit delivery earns the rest as it is paid; the deposit was money already paid.
-    if (input.paymentMethod === 'credit' && depositUsed > 0)
-      earnOnSale(ctx, { id: saleId, customerId, paid: depositUsed, method: 'cash' });
+    // The money paid now, and a deposit paid before; the part on credit earns as it is paid.
+    earnOnSale(ctx, { id: saleId, customerId, paid: total - pointsPaid - paid.credit });
     if (order) deliveredBy(ctx, order.id, saleId);
 
     for (const { l, p, total: lt, cost } of lines) {
@@ -431,7 +446,7 @@ export function checkout(ctx: Ctx, input: CheckoutInput): CheckoutResult {
     logAction(
       ctx,
       'sale.create',
-      `بيعة رقم ${saleId}: ${pieces} قطعة بـ ${formatLyd(total)} (${PAYMENT_LABELS[input.paymentMethod]})${
+      `بيعة رقم ${saleId}: ${pieces} قطعة بـ ${formatLyd(total)} (${paidText({ paymentMethod: method, paid })})${
         discount.total
           ? `، خصم ${formatLyd(discount.total)}${approvedBy ? ' بموافقة المالك' : ''}`
           : ''
@@ -457,7 +472,8 @@ export function checkout(ctx: Ctx, input: CheckoutInput): CheckoutResult {
         ...(input.referrerId ? { referrerId: input.referrerId } : {}),
         ...(friendPoints ? { friendPoints } : {}),
         ...(input.gift ? { gift: input.gift.forWhom } : {}),
-        payment: input.paymentMethod,
+        payment: method,
+        ...(isSplit(paid) ? { paid } : {}),
         receipt: receipt.receiptNo,
         ...(discount.total ? { discount: discount.total, reason, approvedBy } : {}),
       },

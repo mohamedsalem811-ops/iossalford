@@ -1,7 +1,7 @@
 import { Alert, View } from 'react-native';
 
 import { Badge, Button, Card, EmptyState, ListGroup, ListRow, Page, Text } from '@/components';
-import { PAYMENT_LABELS } from '@/domain/checkout';
+import { paidText } from '@/domain/payment-parts';
 import type { Ctx } from '@/domain/context';
 import type { Receipt } from '@/domain/receipts';
 import { deleteSale, refundWaysOfSale, saleDeleteCheck, type Sale } from '@/domain/sales';
@@ -77,7 +77,7 @@ export function SaleDetail({
       `حذف البيعة رقم ${sale.id}؟`,
       [
         'للبيعة المسجلة بالخطأ. تعود قطعها للمخزون.',
-        sale.paymentMethod === 'credit' ? 'ويُلغى دين هذه البيعة على الزبون.' : null,
+        sale.paid.credit > 0 ? 'ويُلغى دين هذه البيعة على الزبون.' : null,
         receipt
           ? `الإيصال ${receipt.receiptNo}: احذفه معها، أو أبقه في سجل الإيصالات برقمه.`
           : null,
@@ -105,8 +105,8 @@ export function SaleDetail({
             {formatLyd(sale.total)}
           </Text>
           <Badge
-            label={PAYMENT_LABELS[sale.paymentMethod]}
-            tone={sale.paymentMethod === 'credit' ? 'warning' : 'accent'}
+            label={paidText(sale)}
+            tone={sale.paid.credit > 0 || sale.paymentMethod === 'credit' ? 'warning' : 'accent'}
           />
         </View>
         <Text variant="subhead" tone="secondary">
@@ -212,7 +212,7 @@ export function SaleDetail({
               ) : null}
               {left > 0 && mayReturn ? (
                 <Button
-                  title="إرجاع"
+                  title="إرجاع أو استبدال"
                   icon="arrow.uturn.backward"
                   variant="ghost"
                   size="sm"

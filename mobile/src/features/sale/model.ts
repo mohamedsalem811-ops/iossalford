@@ -1,11 +1,11 @@
 /** Pure rules of the sale screen: what the grid shows, cart groups, totals and the forms. */
 import { cartTotal, cartPieces, lineTotal, problemMessage, type CartLine } from '@/domain/cart';
-import type { PaymentMethod } from '@/domain/checkout';
+import type { PaidParts, PaymentMethod } from '@/domain/payment-parts';
 import { hasIdentity } from '@/domain/customers';
 import type { Product } from '@/domain/products';
 import type { ScarfDesign } from '@/domain/scarves';
 import { latinDigits, parseInteger, parseThousandths } from '@/lib/digits';
-import { lydToUsd, formatDinars } from '@/lib/money';
+import { DIRHAMS_PER_DINAR, lydToUsd, formatDinars } from '@/lib/money';
 import { applyQuery, DEFAULT_QUERY, type BrandFilter } from '@/features/products/model';
 import { applyDesignQuery, DEFAULT_DESIGN_QUERY } from '@/features/scarves/model';
 import type { SystemId } from '@/theme';
@@ -122,6 +122,8 @@ export function checkAddForm(
 
 export type CheckoutForm = {
   method: PaymentMethod;
+  /** Paid more than one way (M4), used instead of `method`; null: one way. */
+  split: PaidParts | null;
   name: string;
   phone: string;
   area: string;
@@ -130,6 +132,7 @@ export type CheckoutForm = {
 
 export const emptyCheckoutForm = (): CheckoutForm => ({
   method: 'cash',
+  split: null,
   name: '',
   phone: '',
   area: '',
@@ -139,10 +142,14 @@ export const emptyCheckoutForm = (): CheckoutForm => ({
 /** Why the checkout can't go ahead yet, or null. */
 export function checkoutProblem(f: CheckoutForm, cart: CartLine[]): string | null {
   if (cart.length === 0) return 'السلة فارغة';
-  if (f.method === 'credit' && !hasIdentity(f.name, f.phone))
+  if (creditOf(f) && !hasIdentity(f.name, f.phone))
     return 'البيع الآجل يحتاج اسم الزبون أو رقم هاتفه لتسجيل الدين عليه';
   return null;
 }
+
+/** Something of this sale goes on the customer's account: all of it, or the آجل part of a split. */
+export const creditOf = (f: Pick<CheckoutForm, 'method' | 'split'>) =>
+  f.split ? f.split.credit > 0 : f.method === 'credit';
 
 /**
  * What a sale on credit does to a customer the shop owes (له رصيد): the credit pays for it, and
@@ -174,4 +181,16 @@ export const pointsForShare = (total: number, percent: number, pointValue: numbe
 export function typedPoints(text: string, most: number): number {
   const n = Number(latinDigits(text).trim());
   return Number.isInteger(n) && n > 0 ? Math.min(n, most) : 0;
+}
+
+/** Banknotes and round sums a customer hands over, in dirhams. */
+const ROUND_SUMS = [50, 100, 200, 500, 1000].map((d) => d * DIRHAMS_PER_DINAR);
+
+/**
+ * What a customer paying cash is likely to hand over: the exact amount, then the next two round
+ * sums above it (850: 850, 900, 1000). Only to work out the change: nothing of it is saved.
+ */
+export function cashSuggestions(total: number): number[] {
+  const above = ROUND_SUMS.map((r) => (Math.floor(total / r) + 1) * r);
+  return [total, ...[...new Set(above)].sort((a, b) => a - b).slice(0, 2)];
 }

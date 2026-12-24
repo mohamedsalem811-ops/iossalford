@@ -1,0 +1,21 @@
+# To the customer's phone and name at checkout. iPhone: they are on the form. iPad (M2): the
+# customer is a step of the panel, opened from its row, and «زبون جديد» shows the two fields (a
+# phone already known still finds its customer there).
+appId: com.salford.pos
+---
+- runFlow:
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - tapOn:
+          id: 'checkout-customer'
+      - extendedWaitUntil:
+          visible:
+            id: 'checkout-customer-new'
+          timeout: 10000
+      - tapOn:
+          id: 'checkout-customer-new'
+- extendedWaitUntil:
+    visible:
+      id: 'checkout-phone'
+    timeout: 30000

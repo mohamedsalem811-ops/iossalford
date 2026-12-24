@@ -1,5 +1,6 @@
 import { latinDigits } from '@/lib/digits';
 import { usdToLyd } from '@/lib/money';
+import { searchWhere } from '@/lib/search';
 
 import { ensureBrand } from './brands';
 import { allow, clean, nowStamp, RuleError, type Ctx, who } from './context';
@@ -10,6 +11,8 @@ import { refuseIfOrdered, refuseUnderReserved, reservedOf } from './reserved';
 export type Product = {
   id: number;
   sku: string;
+  /** The barcode its factory printed on it, linked once (M4). */
+  barcode?: string | null;
   name: string;
   brandId: number | null;
   brand: string | null;
@@ -39,6 +42,7 @@ export type Product = {
 type ProductRow = {
   id: number;
   sku: string;
+  barcode?: string | null;
   name: string;
   brand_id: number | null;
   brand: string | null;
@@ -66,6 +70,7 @@ function toProduct(r: ProductRow): Product {
   return {
     id: r.id,
     sku: r.sku,
+    barcode: r.barcode ?? null,
     name: r.name,
     brandId: r.brand_id,
     brand: r.brand,
@@ -373,6 +378,22 @@ export function moveStock(
   return r.changes === 1;
 }
 
+/** Internal: the pieces of a delivery line (deliveries.ts, inside its checked action). */
+export function receiveStock(
+  ctx: Ctx,
+  productId: number,
+  quantity: number,
+  lineId: number,
+  reason: string,
+) {
+  ctx.db.run('UPDATE products SET stock = stock + ?, updated_at = ? WHERE id = ?', [
+    quantity,
+    nowStamp(ctx),
+    productId,
+  ]);
+  recordMove(ctx, productId, quantity, 'adjust', reason, lineId);
+}
+
 /**
  * The owner's bonus on a slow piece (phase L) stops by itself when the last piece goes: new stock
  * isn't slow. The sale that took the last piece still earned it (kept on its sale line).
@@ -495,13 +516,13 @@ export type ProductQuery = {
 export function listProducts(ctx: Ctx, q: ProductQuery = {}): Product[] {
   const where: string[] = ['p.archived = ?'];
   const params: (string | number)[] = [q.archived ? 1 : 0];
-  const search = clean(latinDigits(q.search ?? ''));
-  if (search) {
-    where.push(
-      '(p.name LIKE ? OR p.sku LIKE ? OR b.name LIKE ? OR p.color LIKE ? OR p.specs LIKE ?)',
-    );
-    const like = `%${search}%`;
-    params.push(like, like, like, like, like);
+  const found = searchWhere(
+    q.search,
+    ['p.name', 'p.sku', 'b.name', 'p.color', 'p.specs'].map((c) => `${c} GLOB ?`),
+  );
+  if (found) {
+    where.push(found.sql);
+    params.push(...found.params);
   }
   if (q.brandId !== undefined) {
     if (q.brandId === null) where.push('p.brand_id IS NULL');

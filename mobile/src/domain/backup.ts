@@ -39,6 +39,14 @@ export const TABLES = [
   // Database 15 (J3): a repair points at its customer, shift and balance payment.
   'repairs',
   'repair_payments',
+  // Database 16 (K6, K7): the services ticked on a repair, and the original invoices.
+  'repair_services',
+  'repair_lines',
+  'original_invoices',
+  'original_invoice_products',
+  // Database 18 (M4): a delivery points at its invoice, its lines at their pieces.
+  'deliveries',
+  'delivery_lines',
   'closings',
   'activity',
   'staff_ledger',

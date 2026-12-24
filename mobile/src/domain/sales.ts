@@ -1,8 +1,8 @@
 import { latinDigits } from '@/lib/digits';
 import { nextDayKey, quarterKey, quarterOf, quarterTitle } from '@/lib/dates';
 import { divRound, formatDinars, formatLyd } from '@/lib/money';
+import { searchWhere } from '@/lib/search';
 
-import type { PaymentMethod } from './checkout';
 import {
   allow,
   clean,
@@ -17,6 +17,22 @@ import {
   type Page,
   who,
 } from './context';
+import {
+  BACK_SUMS,
+  backText,
+  backWays,
+  isSplit,
+  mainBack,
+  noBack,
+  PAYMENT_METHODS,
+  REFUND_METHOD_LABELS,
+  REFUND_METHODS,
+  splitRefund,
+  type BackParts,
+  type PaidParts,
+  type PaymentMethod,
+  type RefundMethod,
+} from './payment-parts';
 import { getProduct, moveStock } from './products';
 import { undeliver } from './orders';
 import { logAction } from './activity';
@@ -24,6 +40,9 @@ import { reverseOnReturn } from './loyalty';
 import { freeOffer, reverseReferral } from './marketing';
 import { getPolicies, type Policies } from './policies';
 import { shiftFor } from './shifts';
+
+export { REFUND_METHOD_LABELS, REFUND_METHODS };
+export type { RefundMethod };
 
 export type SaleLine = {
   id: number;
@@ -53,7 +72,10 @@ export type Sale = {
   id: number;
   createdAt: string;
   month: string;
+  /** How it was paid; the main way of a split sale (M4). */
   paymentMethod: PaymentMethod;
+  /** What was paid each way: together, the total less a deposit and points. */
+  paid: PaidParts;
   customerId: number | null;
   customerName: string | null;
   note: string | null;
@@ -135,6 +157,10 @@ type SaleRow = {
   created_at: string;
   month: string;
   payment_method: PaymentMethod;
+  paid_cash: number;
+  paid_card: number;
+  paid_transfer: number;
+  paid_credit: number;
   customer_id: number | null;
   customer_name: string | null;
   note: string | null;
@@ -168,12 +194,22 @@ function linesOf(ctx: Ctx, saleIds: number[]): Map<number, SaleLine[]> {
   return bySale;
 }
 
+const paidOf = (
+  r: Pick<SaleRow, 'paid_cash' | 'paid_card' | 'paid_transfer' | 'paid_credit'>,
+): PaidParts => ({
+  cash: r.paid_cash,
+  card: r.paid_card,
+  transfer: r.paid_transfer,
+  credit: r.paid_credit,
+});
+
 function toSale(r: SaleRow, lines: SaleLine[]): Sale {
   return {
     id: r.id,
     createdAt: r.created_at,
     month: r.month,
     paymentMethod: r.payment_method,
+    paid: paidOf(r),
     customerId: r.customer_id,
     customerName: r.customer_name,
     note: r.note,
@@ -228,6 +264,9 @@ export type SaleQuery = {
   search?: string;
 };
 
+/** A payment method as part of a column name: one of the four, whatever was asked. */
+const wayOf = (m: PaymentMethod): PaymentMethod => (PAYMENT_METHODS.includes(m) ? m : 'cash');
+
 function saleFilter(ctx: Ctx, q: SaleQuery) {
   const v = visible(ctx);
   const where: string[] = [v.sql];
@@ -242,19 +281,23 @@ function saleFilter(ctx: Ctx, q: SaleQuery) {
     params.push(q.day, nextDayKey(q.day));
   }
   if (q.paymentMethod) {
-    where.push('s.payment_method = ?');
+    // A split sale (M4) is found under each way it was paid.
+    where.push(`(s.payment_method = ? OR s.paid_${wayOf(q.paymentMethod)} > 0)`);
     params.push(q.paymentMethod);
   }
   if (q.customerId) {
     where.push('s.customer_id = ?');
     params.push(q.customerId);
   }
-  const s = clean(latinDigits(q.search ?? ''));
-  if (s) {
-    where.push(
-      '(s.customer_name LIKE ? OR EXISTS (SELECT 1 FROM sale_lines l WHERE l.sale_id = s.id AND (l.name LIKE ? OR l.sku LIKE ? OR l.brand LIKE ?)))',
-    );
-    params.push(...Array(4).fill(`%${s}%`));
+  const found = searchWhere(q.search, [
+    's.customer_name GLOB ?',
+    ...['name', 'sku', 'brand'].map(
+      (c) => `EXISTS (SELECT 1 FROM sale_lines l WHERE l.sale_id = s.id AND l.${c} GLOB ?)`,
+    ),
+  ]);
+  if (found) {
+    where.push(found.sql);
+    params.push(...found.params);
   }
   return { where: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }
@@ -274,11 +317,19 @@ export function listSales(ctx: Ctx, q: SaleQuery = {}, page?: Page): Sale[] {
   );
 }
 
-/** How many sales match and their total, without reading them. */
+/**
+ * How many sales match and their total, without reading them. For one way of paying, the part of
+ * each sale paid that way (its main way keeps what points or a deposit paid), as in the reports.
+ */
 export function salesSummary(ctx: Ctx, q: SaleQuery = {}): { count: number; total: number } {
   const f = saleFilter(ctx, q);
+  const way = q.paymentMethod && wayOf(q.paymentMethod);
+  const amount = way
+    ? `CASE WHEN s.payment_method = '${way}'
+         THEN s.total - s.paid_cash - s.paid_card - s.paid_transfer - s.paid_credit ELSE 0 END + s.paid_${way}`
+    : 's.total';
   const r = ctx.db.get<{ n: number; t: number }>(
-    `SELECT count(*) n, coalesce(sum(s.total), 0) t FROM sales s ${f.where}`,
+    `SELECT count(*) n, coalesce(sum(${amount}), 0) t FROM sales s ${f.where}`,
     f.params,
   );
   return { count: r?.n ?? 0, total: r?.t ?? 0 };
@@ -392,46 +443,95 @@ export function deleteSale(ctx: Ctx, saleId: number, opts: { deleteReceipt?: boo
 
 // ---------- Returns ----------
 
-/** How the money of a return went back (J2). Only 'cash' leaves the drawer. */
-export const REFUND_METHODS = ['cash', 'card', 'transfer', 'balance', 'debt'] as const;
-export type RefundMethod = (typeof REFUND_METHODS)[number];
-export const REFUND_METHOD_LABELS: Record<RefundMethod, string> = {
-  cash: 'كاش',
-  card: 'بطاقة',
-  transfer: 'تحويل',
-  balance: 'رصيد للزبون',
-  debt: 'خصم من الدين',
+/** How a return is paid back: one way, or «كما دُفعت» for a sale paid more than one way (M4). */
+export type RefundChoice = RefundMethod | 'paid';
+export const REFUND_CHOICE_LABELS: Record<RefundChoice, string> = {
+  ...REFUND_METHOD_LABELS,
+  paid: 'كما دُفعت',
 };
+
+type PaidBy = { paymentMethod: PaymentMethod; customerId: number | null; paid?: PaidParts };
 
 /**
  * The ways a return of this sale can be paid back, the first being where it starts: how the sale
- * was paid. A sale on credit only lowers the debt; «رصيد للزبون» needs a customer on the sale.
+ * was paid. A sale on credit only lowers the debt; a split sale (M4) goes back as it was paid;
+ * «رصيد للزبون» needs a customer on the sale.
  */
-export function refundChoices(
-  sale: { paymentMethod: PaymentMethod; customerId: number | null } | null,
-): RefundMethod[] {
+export function refundChoices(sale: PaidBy | null): RefundChoice[] {
+  const balance = sale?.customerId ? ['balance' as const] : [];
+  if (sale?.paid && isSplit(sale.paid)) return ['paid', ...balance];
   if (sale?.paymentMethod === 'credit') return ['debt'];
   const first: RefundMethod = sale?.paymentMethod ?? 'cash';
-  const all: RefundMethod[] = [
-    'cash',
-    'card',
-    'transfer',
-    ...(sale?.customerId ? ['balance' as const] : []),
-  ];
+  const all: RefundMethod[] = ['cash', 'card', 'transfer', ...balance];
   return [first, ...all.filter((m) => m !== first)];
 }
 
 /** Refuses a way this sale cannot be paid back, with why. */
-function checkRefundMethod(
-  sale: { paymentMethod: PaymentMethod; customerId: number | null } | null,
-  method: RefundMethod,
-) {
-  if (!REFUND_METHODS.includes(method)) throw new RuleError('طريقة الاسترداد غير صحيحة');
+function checkRefundMethod(sale: PaidBy | null, method: RefundChoice) {
+  if (method !== 'paid' && !REFUND_METHODS.includes(method))
+    throw new RuleError('طريقة الاسترداد غير صحيحة');
   if (refundChoices(sale).includes(method)) return;
+  if (method === 'balance') throw new RuleError('«رصيد للزبون» يحتاج زبوناً مسجلاً على البيعة.');
+  if (sale?.paid && isSplit(sale.paid))
+    throw new RuleError('بيعة دُفعت بأكثر من طريقة: يُعاد المبلغ كما دُفعت أو رصيداً للزبون.');
   if (sale?.paymentMethod === 'credit')
     throw new RuleError('بيعة آجل: يُخصم المرتجع من دين الزبون، دون استرداد مال.');
   if (method === 'debt') throw new RuleError('الخصم من الدين لبيعة آجل فقط.');
-  throw new RuleError('«رصيد للزبون» يحتاج زبوناً مسجلاً على البيعة.');
+  throw new RuleError('طريقة الاسترداد غير صحيحة');
+}
+
+/** What is left of each way a sale was paid, after the returns before. */
+function leftToGiveBack(ctx: Ctx, saleId: number, paid: PaidParts): PaidParts {
+  const back =
+    ctx.db.get<BackParts>(
+      `SELECT ${BACK_SUMS} FROM returns r JOIN sale_lines l ON l.id = r.sale_line_id
+        WHERE l.sale_id = ?`,
+      [saleId],
+    ) ?? noBack();
+  return {
+    cash: Math.max(0, paid.cash - back.cash),
+    card: Math.max(0, paid.card - back.card),
+    transfer: Math.max(0, paid.transfer - back.transfer),
+    credit: Math.max(0, paid.credit - back.debt),
+  };
+}
+
+type Money = 'cash' | 'card' | 'transfer';
+
+/** How `refund` goes back for the chosen way: one way, or shared for a split sale (M4). */
+function backParts(
+  ctx: Ctx,
+  sale: { id: number } & Required<PaidBy>,
+  refund: number,
+  method: RefundChoice,
+  /** An exchange (M4): the money after the debt all goes this one way. */
+  exchangeWay?: Money,
+): BackParts {
+  if (!isSplit(sale.paid))
+    return { ...noBack(), [method === 'paid' ? sale.paymentMethod : method]: refund };
+  return splitRefund(
+    refund,
+    leftToGiveBack(ctx, sale.id, sale.paid),
+    sale.paymentMethod,
+    exchangeWay ?? (method === 'balance' ? 'balance' : undefined),
+  );
+}
+
+/** How the money of a return would go back, for the form to show before it is saved (M4). */
+export function refundPreview(
+  ctx: Ctx,
+  lineId: number,
+  refund: number,
+  method: RefundChoice,
+): BackParts {
+  const s = getSaleOfLine(ctx, lineId);
+  return s ? backParts(ctx, s, refund, method) : noBack();
+}
+
+/** What is still on her account from the sale of this line (a split sale, for an exchange). */
+export function creditLeftOfLine(ctx: Ctx, lineId: number): number {
+  const s = getSaleOfLine(ctx, lineId);
+  return s ? leftToGiveBack(ctx, s.id, s.paid).credit : 0;
 }
 
 export type ReturnRecord = {
@@ -457,6 +557,8 @@ export type ReturnRecord = {
   exchangeSaleId: number | null;
   /** How the money went back (J2); 'cash' or 'debt' for returns made before database 14. */
   refundMethod: RefundMethod;
+  /** What went back each way: together, the refund. Several for a split sale (M4). */
+  back: BackParts;
 };
 
 type ReturnRow = {
@@ -477,6 +579,11 @@ type ReturnRow = {
   exchange_sale_id: number | null;
   shift_id?: number | null;
   refund_method?: string | null;
+  back_cash: number;
+  back_card: number;
+  back_transfer: number;
+  back_balance: number;
+  back_debt: number;
 };
 
 const parseAnswers = (text: string | null) => {
@@ -506,6 +613,13 @@ const toReturn = (r: ReturnRow): ReturnRecord => ({
   refundMethod: (REFUND_METHODS as readonly string[]).includes(r.refund_method ?? '')
     ? (r.refund_method as RefundMethod)
     : 'cash',
+  back: {
+    cash: r.back_cash,
+    card: r.back_card,
+    transfer: r.back_transfer,
+    balance: r.back_balance,
+    debt: r.back_debt,
+  },
 });
 
 export function getReturn(ctx: Ctx, id: number): ReturnRecord | undefined {
@@ -537,35 +651,43 @@ export class ReturnRefused extends RuleError {
 }
 
 /** The sale of a line, for the return rules (whoever sold it). */
-function saleOfLine(ctx: Ctx, saleId: number) {
-  return ctx.db.get<{
-    created_at: string;
-    payment_method: PaymentMethod;
-    customer_id: number | null;
-  }>('SELECT created_at, payment_method, customer_id FROM sales WHERE id = ?', [saleId]);
+export function getSaleOfLine(ctx: Ctx, lineId: number) {
+  const r = ctx.db.get<SaleRow>(
+    'SELECT s.* FROM sales s JOIN sale_lines l ON l.sale_id = s.id WHERE l.id = ?',
+    [lineId],
+  );
+  return r
+    ? {
+        id: r.id,
+        createdAt: r.created_at,
+        paymentMethod: r.payment_method,
+        customerId: r.customer_id,
+        paid: paidOf(r),
+      }
+    : undefined;
 }
 
 /** For each line of a sale with returns, the ways their money went back (J2), as labels. */
 export function refundWaysOfSale(ctx: Ctx, saleId: number): Map<number, string> {
   const ways = new Map<number, RefundMethod[]>();
-  for (const r of ctx.db.all<{ line: number; m: RefundMethod }>(
-    `SELECT DISTINCT r.sale_line_id line, r.refund_method m FROM returns r
-       JOIN sale_lines l ON l.id = r.sale_line_id WHERE l.sale_id = ? ORDER BY r.id`,
+  for (const r of ctx.db.all<ReturnRow & { sale_line_id: number }>(
+    `SELECT r.* FROM returns r JOIN sale_lines l ON l.id = r.sale_line_id
+      WHERE l.sale_id = ? ORDER BY r.id`,
     [saleId],
-  ))
-    ways.set(r.line, [...(ways.get(r.line) ?? []), r.m]);
+  )) {
+    const { refundMethod, back } = toReturn(r);
+    const known = ways.get(r.sale_line_id) ?? [];
+    const now = backWays(back).length ? backWays(back) : [refundMethod];
+    ways.set(r.sale_line_id, [...known, ...now.filter((m) => !known.includes(m))]);
+  }
   return new Map(
     [...ways].map(([line, ms]) => [line, ms.map((m) => REFUND_METHOD_LABELS[m]).join('، ')]),
   );
 }
 
 /** The ways a return of this sale line can be paid back, the default first (J2). */
-export function refundChoicesForLine(ctx: Ctx, lineId: number): RefundMethod[] {
-  const s = ctx.db.get<{ payment_method: PaymentMethod; customer_id: number | null }>(
-    'SELECT s.payment_method, s.customer_id FROM sales s JOIN sale_lines l ON l.sale_id = s.id WHERE l.id = ?',
-    [lineId],
-  );
-  return refundChoices(s ? { paymentMethod: s.payment_method, customerId: s.customer_id } : null);
+export function refundChoicesForLine(ctx: Ctx, lineId: number): RefundChoice[] {
+  return refundChoices(getSaleOfLine(ctx, lineId) ?? null);
 }
 
 /** When the sale of a line was made (for the return window shown on the form). */
@@ -611,7 +733,7 @@ export type ReturnInput = {
   /** Past the rules: why, and the owner's one-time approval when an employee is signed in. */
   override?: { reason: string; approval?: string };
   /** How the money goes back (J2); by default how the sale was paid (see refundChoices). */
-  refundMethod?: RefundMethod;
+  refundMethod?: RefundChoice;
 };
 
 /**
@@ -625,13 +747,16 @@ export type ReturnInput = {
 export function addReturn(
   ctx: Ctx,
   input: ReturnInput,
-  /** Inside an exchange: the friend's referral moves to the new sale instead (I4). */
-  opts: { exchange?: boolean } = {},
+  /**
+   * Inside an exchange: the friend's referral moves to the new sale instead (I4), and the money of
+   * a split sale after its debt goes back the way chosen for the difference (M4).
+   */
+  opts: { exchange?: boolean; exchangeWay?: Money } = {},
 ): number {
   const actor = allow(ctx, 'returns.create');
   return ctx.db.transaction(() => {
     const line = getSaleLine(ctx, input.saleLineId);
-    const sale = line && saleOfLine(ctx, line.saleId);
+    const sale = line && getSaleOfLine(ctx, line.id);
     if (!line || !sale) throw new RuleError('البيعة غير موجودة');
     const returnable = line.quantity - line.returned;
     if (!Number.isInteger(input.quantity) || input.quantity < 1)
@@ -652,13 +777,22 @@ export function addReturn(
       throw new RuleError('المبلغ المُعاد هو ما دفعه الزبون، ولا يغيّره إلا المالك.');
     const photo = clean(input.photo);
     if (!photo) throw new RuleError('صوّر القطعة المرتجعة قبل الحفظ.');
-    const paidBy = { paymentMethod: sale.payment_method, customerId: sale.customer_id };
-    const method = input.refundMethod ?? refundChoices(paidBy)[0];
-    checkRefundMethod(paidBy, method);
+    const method = input.refundMethod ?? refundChoices(sale)[0];
+    checkRefundMethod(sale, method);
+    const back = backParts(ctx, sale, refund, method, opts.exchangeWay);
+    // Its main way; a refund of nothing keeps the way chosen.
+    const main: RefundMethod =
+      refund > 0
+        ? mainBack(back)
+        : method !== 'paid'
+          ? method
+          : sale.paymentMethod === 'credit'
+            ? 'debt'
+            : sale.paymentMethod;
 
     const shiftId = shiftFor(ctx, actor);
     const policies = getPolicies(ctx);
-    const problems = returnProblems(policies, sale.created_at, ctx.now(), input.answers);
+    const problems = returnProblems(policies, sale.createdAt, ctx.now(), input.answers);
     let overrideReason: string | null = null;
     let approvedBy: string | null = null;
     if (problems.length) {
@@ -674,8 +808,9 @@ export function addReturn(
     );
     const id = ctx.db.run(
       `INSERT INTO returns (sale_line_id, product_id, name, quantity, refund, cost, reason, created_at, month, by, by_name,
-         photo, conditions, override_reason, approved_by, shift_id, refund_method)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         photo, conditions, override_reason, approved_by, shift_id, refund_method,
+         back_cash, back_card, back_transfer, back_balance, back_debt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         line.id,
         line.productId,
@@ -692,7 +827,12 @@ export function addReturn(
         overrideReason,
         approvedBy,
         shiftId,
-        method,
+        main,
+        back.cash,
+        back.card,
+        back.transfer,
+        back.balance,
+        back.debt,
       ],
     ).lastInsertRowId;
     if (getProduct(ctx, line.productId))
@@ -714,7 +854,7 @@ export function addReturn(
     logAction(
       ctx,
       'return.create',
-      `مرتجع ${input.quantity} × ${line.name} من البيعة رقم ${line.saleId}، استرداد ${formatLyd(refund)} (${REFUND_METHOD_LABELS[method]})${
+      `مرتجع ${input.quantity} × ${line.name} من البيعة رقم ${line.saleId}، استرداد ${formatLyd(refund)} (${backText({ refundMethod: main, back })})${
         overrideReason ? ` (بموافقة المالك: ${overrideReason})` : ''
       }`,
       {
@@ -722,7 +862,8 @@ export function addReturn(
         saleId: line.saleId,
         quantity: input.quantity,
         refund,
-        refundMethod: method,
+        refundMethod: main,
+        ...(method === 'paid' ? { back } : {}),
         ...(overrideReason ? { override: overrideReason, problems } : {}),
       },
     );
@@ -864,6 +1005,9 @@ export function deleteReturn(ctx: Ctx, returnId: number) {
   });
 }
 
+/** A way back as part of a column name: one of the five, whatever was asked. */
+const backOf = (m: RefundMethod): RefundMethod => (REFUND_METHODS.includes(m) ? m : 'cash');
+
 /** A month and a way the money went back (J2), either or both. */
 function returnFilter(month?: string, method?: RefundMethod) {
   const where: string[] = [];
@@ -873,7 +1017,8 @@ function returnFilter(month?: string, method?: RefundMethod) {
     params.push(month);
   }
   if (method) {
-    where.push('refund_method = ?');
+    // A split refund (M4) is found under each way it went back.
+    where.push(`(refund_method = ? OR back_${backOf(method)} > 0)`);
     params.push(method);
   }
   return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
@@ -891,7 +1036,10 @@ export function listReturns(
     .map(toReturn);
 }
 
-/** How many returns (in a month, or all; one way paid back, or all) and the total refunded. */
+/**
+ * How many returns (in a month, or all; one way paid back, or all) and the total refunded: for one
+ * way, the part that went back that way.
+ */
 export function returnsSummary(
   ctx: Ctx,
   month?: string,
@@ -899,7 +1047,7 @@ export function returnsSummary(
 ): { count: number; total: number } {
   const f = returnFilter(month, method);
   const r = ctx.db.get<{ n: number; t: number }>(
-    `SELECT count(*) n, coalesce(sum(refund), 0) t FROM returns ${f.sql}`,
+    `SELECT count(*) n, coalesce(sum(${method ? `back_${backOf(method)}` : 'refund'}), 0) t FROM returns ${f.sql}`,
     f.params,
   );
   return { count: r?.n ?? 0, total: r?.t ?? 0 };

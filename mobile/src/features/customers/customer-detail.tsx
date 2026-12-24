@@ -1,7 +1,7 @@
 import { Alert, Linking, Pressable, View } from 'react-native';
 
 import { Button, Card, EmptyState, ListGroup, ListRow, Page, Text } from '@/components';
-import { PAYMENT_LABELS } from '@/domain/checkout';
+import { paidLabel } from '@/domain/payment-parts';
 import type { Ctx } from '@/domain/context';
 import { shownName, shownPhone, type Customer } from '@/domain/customers';
 import {
@@ -313,7 +313,7 @@ export function CustomerDetail({
               key={s.id}
               icon="cart"
               title={exact ? `بيعة رقم ${s.id} • ${formatLyd(s.total)}` : `بيعة رقم ${s.id}`}
-              subtitle={`${formatDate(new Date(s.createdAt))} • ${PAYMENT_LABELS[s.paymentMethod]} • ${saleSummary(s)}`}
+              subtitle={`${formatDate(new Date(s.createdAt))} • ${paidLabel(s)} • ${saleSummary(s)}`}
               onPress={() => onSale(s.id)}
               testID={`customer-sale-${s.id}`}
             />

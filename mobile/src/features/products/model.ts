@@ -3,7 +3,7 @@
  * the line under a product's name, the summary, sorting choices and the delete warning.
  */
 import { isLowStock, isOutOfStock, type Product, type ProductQuery } from '@/domain/products';
-import { latinDigits } from '@/lib/digits';
+import { matchesSearch } from '@/lib/search';
 
 /** Which brands the filter bar shows: all, one brand (its id), or pieces without a brand. */
 export type BrandFilter = 'all' | 'none' | number;
@@ -137,19 +137,15 @@ const ORDER: Record<SortOrder, (a: Product, b: Product) => number> = {
 };
 
 /**
- * Search (name, code, brand, colour or specs, in any case, Arabic digits accepted), brand, category,
+ * Search (name, code, brand, colour or specs; see lib/search), brand, category,
  * stock filter and sort, applied to the system's products.
  */
 export function applyQuery(products: Product[], q: ListQuery): Product[] {
-  const search = latinDigits(q.search).trim().toLowerCase();
   const matches = products.filter((p) => {
     if (q.brand === 'none' ? p.brandId !== null : q.brand !== 'all' && p.brandId !== q.brand)
       return false;
     if (q.category && p.category !== q.category) return false;
-    if (!search) return true;
-    return [p.name, p.sku, p.brand, p.color, p.specs].some((f) =>
-      f?.toLowerCase().includes(search),
-    );
+    return matchesSearch(q.search, [p.name, p.sku, p.barcode, p.brand, p.color, p.specs]);
   });
   return filterStock(matches, q.stock).sort(ORDER[q.sort]);
 }

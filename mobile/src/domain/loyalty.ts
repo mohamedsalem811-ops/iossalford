@@ -218,14 +218,16 @@ export function redeemOnSale(
   return value;
 }
 
-/** After a cash or card sale: the points for what the customer paid in money. */
+/**
+ * After a sale: the points for what the customer paid in money (`paid`); what went on credit earns
+ * as it is paid (earnOnPayment).
+ */
 export function earnOnSale(
   ctx: Ctx,
-  sale: { id: number; customerId: number | null; paid: number; method: string },
+  sale: { id: number; customerId: number | null; paid: number },
 ) {
   const rules = getLoyalty(ctx);
-  // A credit sale earns as it is paid (earnOnPayment).
-  if (!rules.enabled || !sale.customerId || sale.method === 'credit') return;
+  if (!rules.enabled || !sale.customerId || sale.paid <= 0) return;
   addMove(ctx, {
     customerId: sale.customerId,
     kind: 'earn',

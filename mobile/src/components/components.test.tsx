@@ -34,6 +34,24 @@ describe('Text', () => {
     expect(el).toHaveStyle({ textAlign: 'left', color: palettes.jewelry.light.accent });
   });
 
+  it('reads a line with Arabic in it from the right, even when it starts with a code', async () => {
+    await wrap(
+      <>
+        <Text>RNG-0001 • Pandora • 350 د.ل للقطعة</Text>
+        <Text>
+          RNG-0002 {'•'} <Text>خواتم</Text>
+        </Text>
+        <Text>+218912345678</Text>
+        <Text>Tiffany bracelet</Text>
+      </>,
+    );
+    expect(screen.getByText(/RNG-0001/)).toHaveStyle({ writingDirection: 'rtl' });
+    expect(screen.getByText(/RNG-0002/)).toHaveStyle({ writingDirection: 'rtl' });
+    // A phone, a code or an English name alone keeps its own direction.
+    for (const alone of ['+218912345678', 'Tiffany bracelet'])
+      expect(screen.getByText(alone)).not.toHaveStyle({ writingDirection: 'rtl' });
+  });
+
   it('follows the system palette', async () => {
     await wrap(<Text tone="accent">وشاح</Text>, 'scarves');
     expect(screen.getByText('وشاح')).toHaveStyle({ color: palettes.scarves.light.accent });

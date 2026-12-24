@@ -5,6 +5,7 @@ import { getCustomer, shownName } from '@/domain/customers';
 import { useCan } from '@/staff/use-can';
 import { balance, payments, statement } from '@/domain/debts';
 import { listSales } from '@/domain/sales';
+import { useCustomerLinks } from '@/features/customers/use-customer-links';
 import { CustomerDetail } from '@/features/customers/customer-detail';
 import { useOnDataChanged } from '@/state/data-events';
 import { useCtx } from '@/state/system-db';
@@ -27,6 +28,7 @@ export default function CustomerRoute() {
     [ctx, customerId],
   );
   const fullPhone = useCan('customers.phones');
+  const { openSale } = useCustomerLinks(system);
   const [data, setData] = useState(read);
   const refresh = useCallback(() => setData(read()), [read]);
   useFocusEffect(refresh);
@@ -43,12 +45,7 @@ export default function CustomerRoute() {
           router.push({ pathname: '/[system]/customer-form/[id]', params: { system, id } })
         }
         onPay={() => router.push({ pathname: '/[system]/payment/[id]', params: { system, id } })}
-        onSale={(saleId) =>
-          router.push({
-            pathname: '/[system]/more/sale/[id]',
-            params: { system, id: String(saleId) },
-          })
-        }
+        onSale={openSale}
         onDeleted={() => router.back()}
       />
     </>

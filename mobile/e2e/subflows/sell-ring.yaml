@@ -17,13 +17,14 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
-# Checkout opens with the customer's phone near the top; its confirm button ends the form.
+# Checkout: iPhone's form has the customer's phone near the top; iPad's panel has a customer row
+# (M2). The confirm button ends both.
 - extendedWaitUntil:
     visible:
-      id: 'checkout-phone'
+      id: 'checkout-phone|checkout-customer'
     timeout: 30000
 - runFlow:
-    file: scroll-form.yaml
+    file: scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:

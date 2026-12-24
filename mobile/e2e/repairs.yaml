@@ -5,7 +5,7 @@ appId: com.salford.pos
 ---
 - runFlow: subflows/open-jewelry.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/home-more.yaml
     env:
       ID: 'quick-repair'
 - tapOn:

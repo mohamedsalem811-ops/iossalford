@@ -23,6 +23,7 @@
 import { dayKey } from '@/lib/dates';
 import { latinDigits } from '@/lib/digits';
 import { formatLyd, usdToLyd } from '@/lib/money';
+import { searchWhere } from '@/lib/search';
 
 import { logAction } from './activity';
 import {
@@ -273,13 +274,11 @@ function orderFilter(q: OrderQuery) {
     where.push('o.customer_id = ?');
     params.push(q.customerId);
   }
-  const s = clean(latinDigits(q.search ?? ''));
-  if (s) {
-    const key = phoneKey(s);
-    where.push(
-      `(c.name LIKE ? OR o.description LIKE ? OR o.brand LIKE ?${key ? ' OR c.phone_key LIKE ?' : ''})`,
-    );
-    params.push(`%${s}%`, `%${s}%`, `%${s}%`, ...(key ? [`%${key}%`] : []));
+  const found = searchWhere(q.search, ['c.name GLOB ?', 'o.description GLOB ?', 'o.brand GLOB ?']);
+  if (found) {
+    const key = phoneKey(q.search);
+    where.push(`(${found.sql}${key ? ' OR c.phone_key LIKE ?' : ''})`);
+    params.push(...found.params, ...(key ? [`%${key}%`] : []));
   }
   return { where: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }

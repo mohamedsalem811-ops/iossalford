@@ -22,6 +22,13 @@ import { migrate, schemaVersion } from './migrate';
 import { migrations } from './schema';
 import { openMemoryDb } from './testing/node-db';
 
+const BACK_WAYS = ['cash', 'card', 'transfer', 'balance', 'debt'];
+/** Databases 14 and 18: how a refund went back, written by today's code. */
+const BACK_COLUMNS = [
+  "ALTER TABLE returns ADD COLUMN refund_method TEXT NOT NULL DEFAULT 'cash';",
+  ...BACK_WAYS.map((w) => `ALTER TABLE returns ADD COLUMN back_${w} INTEGER NOT NULL DEFAULT 0;`),
+].join('\n');
+
 const answers = (ctx: TestCtx) =>
   Object.fromEntries(getPolicies(ctx).returnConditions.map((c) => [c, true]));
 
@@ -67,7 +74,11 @@ describe('the upgrade from database 7', () => {
       ALTER TABLE receipts ADD COLUMN deposit INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE receipts ADD COLUMN friend_off INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE receipts ADD COLUMN offer_off INTEGER NOT NULL DEFAULT 0;
-      ALTER TABLE returns ADD COLUMN refund_method TEXT NOT NULL DEFAULT 'cash';
+      ${BACK_COLUMNS}
+      ALTER TABLE sales ADD COLUMN paid_cash INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sales ADD COLUMN paid_card INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sales ADD COLUMN paid_transfer INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sales ADD COLUMN paid_credit INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE products ADD COLUMN bonus INTEGER;
       ALTER TABLE sale_lines ADD COLUMN bonus INTEGER NOT NULL DEFAULT 0;
       CREATE TABLE orders (id INTEGER PRIMARY KEY, kind TEXT, status TEXT, customer_id INTEGER,
@@ -88,8 +99,9 @@ describe('the upgrade from database 7', () => {
     const kept = sellAndReturn(old, 'Ring');
     const gone = sellAndReturn(old, 'Chain');
     deleteReturn(old, gone.ret); // the newest return id (2) was used, then deleted
-    // Database 14's column goes again: database 8 rebuilds returns with database 7's columns.
-    db.exec('ALTER TABLE returns DROP COLUMN refund_method;');
+    // The newer columns go again: database 8 rebuilds returns with database 7's columns.
+    for (const c of ['refund_method', ...BACK_WAYS.map((w) => `back_${w}`)])
+      db.exec(`ALTER TABLE returns DROP COLUMN ${c};`);
     const before = db.all('SELECT * FROM returns ORDER BY id');
 
     migrate(db, migrations.slice(0, 8));
@@ -99,8 +111,8 @@ describe('the upgrade from database 7', () => {
     // The database itself now refuses deleting a sale that has returns.
     expect(() => db.run('DELETE FROM sales WHERE id = ?', [kept.sale])).toThrow(/FOREIGN KEY/);
     // Return 2 was given before: the next return is 3, with its unique id filled in (written by
-    // today's code, so database 14's column is added back).
-    db.exec("ALTER TABLE returns ADD COLUMN refund_method TEXT NOT NULL DEFAULT 'cash';");
+    // today's code, so the newer columns are added back).
+    db.exec(BACK_COLUMNS);
     const next = sellAndReturn(old, 'Pin');
     expect(next.ret).toBe(3);
     expect(db.get<{ uid: string }>('SELECT uid FROM returns WHERE id = 3')?.uid).toMatch(

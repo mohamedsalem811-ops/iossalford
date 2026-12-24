@@ -3,7 +3,8 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Card, EmptyState, ListGroup, ListRow, Page, Text } from '@/components';
 import { errorBoundary } from '@/components/error-screen';
-import { getReturn, REFUND_METHOD_LABELS } from '@/domain/sales';
+import { backText } from '@/domain/payment-parts';
+import { getReturn } from '@/domain/sales';
 import { returnCharge } from '@/domain/staff-ledger';
 import { formatDate, formatTime } from '@/lib/dates';
 import { photoUri } from '@/lib/photos';
@@ -42,7 +43,7 @@ function ReturnDetail() {
           <ListRow title="الاسترداد" value={formatLyd(r.refund)} chevron={false} />
           <ListRow
             title="أُعيد المبلغ"
-            value={REFUND_METHOD_LABELS[r.refundMethod]}
+            value={backText(r)}
             chevron={false}
             testID="return-detail-method"
           />

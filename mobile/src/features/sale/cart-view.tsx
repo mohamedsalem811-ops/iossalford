@@ -236,8 +236,8 @@ export function CartView({
           </Text>
         ) : null}
         <Button
-          title="إتمام البيع"
-          icon="checkmark.circle.fill"
+          title={embedded ? 'الدفع' : 'إتمام البيع'}
+          icon={embedded ? 'creditcard' : 'checkmark.circle.fill'}
           fullWidth
           disabled={warnings.size > 0 || locked}
           onPress={onCheckout}

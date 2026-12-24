@@ -3,15 +3,17 @@ import type { SymbolViewProps } from 'expo-symbols';
 import { Pressable } from 'react-native';
 
 import { Button, Card, ListGroup, ListRow, Screen, Text } from '@/components';
-import { spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 /** The management screens, each opened by its route (see the More tab). */
 export type ManageTarget =
   | 'shift'
   | 'shifts'
   | 'daySummary'
+  | 'month'
   | 'staffReport'
   | 'sales'
+  | 'receipts'
   | 'orders'
   | 'repairs'
   | 'returns'
@@ -43,6 +45,7 @@ export const GROUPS: { title: string; rows: Row[] }[] = [
     rows: [
       { target: 'shift', icon: 'clock.badge.checkmark', title: 'الوردية' },
       { target: 'sales', icon: 'list.bullet.rectangle', title: 'سجل المبيعات' },
+      { target: 'receipts', icon: 'doc.text', title: 'الإيصالات' },
       { target: 'orders', icon: 'shippingbox', title: 'الطلبات بعربون' },
       { target: 'repairs', icon: 'wrench.and.screwdriver', title: 'الصيانة' },
       { target: 'returnFind', icon: 'arrow.left.arrow.right.circle', title: 'مرتجع أو استبدال' },
@@ -61,6 +64,7 @@ export const GROUPS: { title: string; rows: Row[] }[] = [
     title: 'المال',
     rows: [
       { target: 'daySummary', icon: 'calendar', title: 'ملخص اليوم' },
+      { target: 'month', icon: 'chart.xyaxis.line', title: 'تفاصيل الشهر' },
       { target: 'shifts', icon: 'tray.full', title: 'الورديات وعدّ النقد' },
       { target: 'expenses', icon: 'banknote', title: 'المصروفات' },
       { target: 'profits', icon: 'chart.pie', title: 'الأرباح' },
@@ -90,6 +94,8 @@ export const GROUPS: { title: string; rows: Row[] }[] = [
     ],
   },
 ];
+
+const OTHER_SYSTEM = { jewelry: 'الأوشحة', scarves: 'المجوهرات' } as const;
 
 /** The Management tab: every management screen by group, then switching and locking. */
 export function ManagementScreen({
@@ -134,6 +140,7 @@ export function ManagementScreen({
   /** Rows whose value draws attention (الإعدادات while something needs setting up). */
   warn?: ManageTarget[];
 }) {
+  const { system } = useTheme();
   return (
     <Screen tabBar contentStyle={{ gap: spacing.lg }}>
       <Text variant="largeTitle">الإدارة</Text>
@@ -232,7 +239,7 @@ export function ManagementScreen({
       <ListGroup header="النظام">
         <ListRow
           icon="arrow.left.arrow.right"
-          title="تبديل النظام"
+          title={`التبديل إلى ${OTHER_SYSTEM[system ?? 'jewelry']}`}
           onPress={onSwitch}
           testID="manage-switch"
         />

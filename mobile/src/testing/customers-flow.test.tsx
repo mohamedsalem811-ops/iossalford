@@ -4,6 +4,7 @@
  * phone number that belongs to someone else.
  */
 import { OWNER } from '@/staff/model';
+import { router } from 'expo-router';
 import { fireEvent, renderRouter, screen, act } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 
@@ -13,6 +14,10 @@ import TabsLayout from '@/app/[system]/(tabs)/_layout';
 import ManagementLayout from '@/app/[system]/(tabs)/more/_layout';
 import CustomerRoute from '@/app/[system]/(tabs)/more/customer/[id]';
 import CustomerFormRoute from '@/app/[system]/customer-form/[id]';
+import CustomersStack from '@/app/[system]/(tabs)/customers/_layout';
+import CustomersTab from '@/app/[system]/(tabs)/customers/index';
+import CustomerInTab from '@/app/[system]/(tabs)/customers/[id]';
+import SaleInTab from '@/app/[system]/(tabs)/customers/sale/[id]';
 import CustomersRoute from '@/app/[system]/(tabs)/more/customers';
 import DebtsRoute from '@/app/[system]/(tabs)/more/debts';
 import PaymentRoute from '@/app/[system]/payment/[id]';
@@ -23,7 +28,7 @@ import { listCustomers } from '@/domain/customers';
 import { balance, payments, recordPayment } from '@/domain/debts';
 import { takeOrder } from '@/domain/orders';
 import { getPolicies } from '@/domain/policies';
-import { addReturn, getSale } from '@/domain/sales';
+import { addReturn, getSale, listSales } from '@/domain/sales';
 import { getProduct, saveProduct } from '@/domain/products';
 import { notifyDataChanged } from '@/state/data-events';
 import { routeStubs } from '@/testing/route-stubs';
@@ -116,6 +121,10 @@ const routes = {
   '[system]/(tabs)/_layout': TabsLayout,
   '[system]/(tabs)/more/_layout': ManagementLayout,
   '[system]/(tabs)/index': () => null,
+  '[system]/(tabs)/customers/_layout': CustomersStack,
+  '[system]/(tabs)/customers/index': CustomersTab,
+  '[system]/(tabs)/customers/[id]': CustomerInTab,
+  '[system]/(tabs)/customers/sale/[id]': SaleInTab,
   '[system]/(tabs)/more/customers': CustomersRoute,
   '[system]/(tabs)/more/customer/[id]': CustomerRoute,
   '[system]/customer-form/[id]': CustomerFormRoute,
@@ -197,6 +206,19 @@ it('finds customers by name or phone, with what they owe', async () => {
   await renderRouter(routes, { initialUrl: '/jewelry/more/customers' });
   expect(await screen.findByText('2 زبون')).toBeOnTheScreen();
   expect(screen.getByText('عليه 350 د.ل')).toBeOnTheScreen();
+});
+
+it('opens a customer and their sale inside the customers tab, and comes back to the list', async () => {
+  const app = await renderRouter(routes, { initialUrl: '/jewelry/customers' });
+  expect(await screen.findByText('2 زبون')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByTestId('customer-سارة'));
+  expect(app.getPathname()).toBe(`/jewelry/customers/${sara}`);
+  const [sale] = listSales(ctx(), { customerId: sara });
+  await fireEvent.press(await screen.findByTestId(`customer-sale-${sale!.id}`));
+  expect(app.getPathname()).toBe(`/jewelry/customers/sale/${sale!.id}`);
+  await act(async () => router.back());
+  await act(async () => router.back());
+  expect(app.getPathname()).toBe('/jewelry/customers');
 });
 
 it('pays back a customer the shop owes, in cash, from the customer’s page', async () => {

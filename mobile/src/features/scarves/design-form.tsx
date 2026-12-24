@@ -5,6 +5,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   Button,
   Card,
+  DraftNotice,
   ChipRow,
   FilterChip,
   FormHeader,
@@ -23,6 +24,7 @@ import { releasePhoto } from '@/features/products/actions';
 import { BrandField } from '@/features/products/brand-field';
 import { PhotoPicker } from '@/features/products/photo-picker';
 import { notifyDataChanged } from '@/state/data-events';
+import { useDraftForm } from '@/state/drafts';
 import { useReadable } from '@/hooks/use-readable';
 import { spacing, useTheme } from '@/theme';
 
@@ -46,11 +48,16 @@ import { haptic } from '@/lib/haptics';
 export function DesignFormView({
   ctx,
   designId,
+  receiving = false,
+  onSaved,
   onDone,
 }: {
   ctx: Ctx;
   /** undefined: a new design. */
   designId?: string;
+  /** Opened from استلام بضاعة (M4): the quantities are typed there, not here. */
+  receiving?: boolean;
+  onSaved?: (productIds: number[]) => void;
   onDone: () => void;
 }) {
   const readable = useReadable();
@@ -64,7 +71,12 @@ export function DesignFormView({
     if (!design) form.sizes = [sizeRow('90×90')];
     return { design, form };
   });
-  const [form, setForm] = useState<DesignForm>(initial.form);
+  const { form, setForm, restored, startOver } = useDraftForm<DesignForm>(
+    ctx.system,
+    designId ? null : 'design',
+    () => initial.form,
+    (f) => ({ ...f, imageFile: null }),
+  );
   const [brands] = useState(() => listBrands(ctx).map((b) => b.name));
   const picked = useRef(new Set<string>());
 
@@ -90,10 +102,15 @@ export function DesignFormView({
     : [...CATEGORIES.scarves, form.category];
 
   const save = () => {
+    const sizes = receiving ? form.sizes.map((r) => ({ ...r, stock: '0' })) : form.sizes;
+    let saved: string;
     try {
-      saveScarfDesign(
+      saved = saveScarfDesign(
         ctx,
-        designFormToInput(form, initial.design ? storedDesignId(initial.design.id) : undefined),
+        designFormToInput(
+          { ...form, sizes },
+          initial.design ? storedDesignId(initial.design.id) : undefined,
+        ),
       );
     } catch (error) {
       Alert.alert(
@@ -106,6 +123,7 @@ export function DesignFormView({
     notifyDataChanged();
     haptic.success();
     onDone();
+    onSaved?.(findDesign(ctx, saved)?.sizes.map((s) => s.id) ?? []);
     return true;
   };
 
@@ -129,6 +147,7 @@ export function DesignFormView({
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled">
+        {restored ? <DraftNotice note="الصور تُضاف من جديد." onClear={startOver} /> : null}
         <Card>
           <PhotoPicker
             ctx={ctx}
@@ -172,13 +191,16 @@ export function DesignFormView({
         <Card>
           <Text variant="headline">المقاسات والأسعار</Text>
           <Text variant="caption" tone="secondary">
-            لكل مقاس سعره وتكلفته ومخزونه. اكتب أي مقاس، مثال: 70×70 أو 180×70.
+            {receiving
+              ? 'لكل مقاس سعره وتكلفته. الكمية التي وصلت تكتبها في صفحة استلام البضاعة.'
+              : 'لكل مقاس سعره وتكلفته ومخزونه. اكتب أي مقاس، مثال: 70×70 أو 180×70.'}
           </Text>
           {form.sizes.map((row, index) => (
             <SizeRowEditor
               key={row.key}
               row={row}
               index={index}
+              receiving={receiving}
               onChange={(patch) => setRow(row.key, patch)}
               onRemove={() => removeRow(row.key)}
             />
@@ -218,11 +240,13 @@ export function DesignFormView({
 function SizeRowEditor({
   row,
   index,
+  receiving,
   onChange,
   onRemove,
 }: {
   row: SizeRow;
   index: number;
+  receiving: boolean;
   onChange: (patch: Partial<SizeRow>) => void;
   onRemove: () => void;
 }) {
@@ -280,15 +304,17 @@ function SizeRowEditor({
             testID={`size-cost-${index}`}
           />
         </View>
-        <View style={{ flex: 0.7 }}>
-          <NumberField
-            label="الكمية"
-            kind="integer"
-            value={row.stock}
-            onChangeText={(t) => onChange({ stock: t })}
-            testID={`size-stock-${index}`}
-          />
-        </View>
+        {receiving ? null : (
+          <View style={{ flex: 0.7 }}>
+            <NumberField
+              label="الكمية"
+              kind="integer"
+              value={row.stock}
+              onChangeText={(t) => onChange({ stock: t })}
+              testID={`size-stock-${index}`}
+            />
+          </View>
+        )}
       </View>
     </View>
   );

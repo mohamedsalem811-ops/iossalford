@@ -283,7 +283,7 @@ describe('as an employee', () => {
     expect(screen.queryByText('الربح')).toBeNull();
     expect(screen.queryByTestId('sale-delete')).toBeNull();
     // She may take a return within the rules (phase S4).
-    expect(screen.getByText('إرجاع')).toBeOnTheScreen();
+    expect(screen.getByText('إرجاع أو استبدال')).toBeOnTheScreen();
   });
 
   it('opens her sale’s receipt with its pieces and customer fixed (audit 11)', async () => {

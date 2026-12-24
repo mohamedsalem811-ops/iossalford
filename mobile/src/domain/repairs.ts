@@ -19,6 +19,7 @@
 import { dayKey } from '@/lib/dates';
 import { latinDigits } from '@/lib/digits';
 import { formatLyd } from '@/lib/money';
+import { searchWhere } from '@/lib/search';
 
 import { logAction } from './activity';
 import {
@@ -279,15 +280,15 @@ function repairFilter(q: RepairQuery) {
     where.push('r.customer_id = ?');
     params.push(q.customerId);
   }
-  const text = clean(q.search && latinDigits(q.search));
-  if (text) {
-    const like = `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const phone = phoneKey(text);
-    where.push(
-      `(c.name LIKE ? ESCAPE '\\' OR r.description LIKE ? ESCAPE '\\' OR r.ticket_no LIKE ? ESCAPE '\\'${phone ? ' OR c.phone_key LIKE ?' : ''})`,
-    );
-    params.push(like, like, like);
-    if (phone) params.push(`%${phone}%`);
+  const found = searchWhere(q.search, [
+    'c.name GLOB ?',
+    'r.description GLOB ?',
+    'r.ticket_no GLOB ?',
+  ]);
+  if (found) {
+    const phone = phoneKey(q.search);
+    where.push(`(${found.sql}${phone ? ' OR c.phone_key LIKE ?' : ''})`);
+    params.push(...found.params, ...(phone ? [`%${phone}%`] : []));
   }
   return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }

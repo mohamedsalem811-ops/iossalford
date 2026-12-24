@@ -11,8 +11,8 @@ import TabsLayout from '@/app/[system]/(tabs)/_layout';
 import ManagementLayout from '@/app/[system]/(tabs)/more/_layout';
 import More from '@/app/[system]/(tabs)/more/index';
 import SalesRoute from '@/app/[system]/(tabs)/more/sales';
-import ReceiptsLayout from '@/app/[system]/(tabs)/receipts/_layout';
-import ReceiptsRoute from '@/app/[system]/(tabs)/receipts/index';
+import ReceiptViewRoute from '@/app/[system]/(tabs)/more/receipt-view/[id]';
+import ReceiptsRoute from '@/app/[system]/(tabs)/more/receipts';
 import { issueReceipt } from '@/domain/receipts';
 import { routeStubs } from '@/testing/route-stubs';
 
@@ -99,8 +99,8 @@ const routes = {
   '[system]/(tabs)/more/_layout': ManagementLayout,
   '[system]/(tabs)/more/index': More,
   '[system]/(tabs)/more/sales': SalesRoute,
-  '[system]/(tabs)/receipts/_layout': ReceiptsLayout,
-  '[system]/(tabs)/receipts/index': ReceiptsRoute,
+  '[system]/(tabs)/more/receipts': ReceiptsRoute,
+  '[system]/(tabs)/more/receipt-view/[id]': ReceiptViewRoute,
 };
 
 it('keeps the menu beside the open section, as in the iPad Settings app', async () => {
@@ -120,7 +120,7 @@ it('keeps the menu beside the open section, as in the iPad Settings app', async 
   expect(screen.getByTestId('manage-sales')).not.toBeSelected();
 });
 
-it('shows the chosen receipt beside the list, with its actions', async () => {
+it('opens a receipt from the management menu, with its actions, beside the menu', async () => {
   const { openSystemDb } = jest.requireMock('@/db/manager');
   const ctx = {
     db: openSystemDb('jewelry').db,
@@ -134,10 +134,12 @@ it('shows the chosen receipt beside the list, with its actions', async () => {
       { name: 'Ring', brand: 'Pandora', color: null, code: null, quantity: 1, price: 350_000 },
     ],
   });
-  await renderRouter(routes, { initialUrl: '/jewelry/receipts' });
-  expect(await screen.findByText('اختر إيصالاً من القائمة')).toBeOnTheScreen();
+  const app = await renderRouter(routes, { initialUrl: '/jewelry/more' });
+  await fireEvent.press(await screen.findByTestId('manage-receipts'));
+  expect(app.getPathname()).toBe('/jewelry/more/receipts');
   await fireEvent.press(screen.getByTestId(`receipt-${r.receiptNo}`));
   expect(screen.getByTestId('receipt-pane')).toBeOnTheScreen();
+  expect(screen.getByTestId('manage-sidebar')).toBeOnTheScreen();
   expect(screen.getAllByText(r.receiptNo).length).toBeGreaterThan(0);
   expect(screen.getByTestId('receipt-pane-edit')).toBeOnTheScreen();
 });

@@ -66,7 +66,9 @@ it('links one invoice to several pieces, and is the owner’s to add, change and
     productIds: [ring, chain, ring],
   });
   expect(listOriginalInvoices(ctx)[0]).toMatchObject({ id, productIds: [ring, chain].sort() });
-  expect(invoicesOf(ctx, chain)).toEqual([{ id, kind: 'image', title: 'سواروفسكي نيويورك' }]);
+  expect(invoicesOf(ctx, chain)).toEqual([
+    { id, kind: 'image', title: 'سواروفسكي نيويورك', ownerOnly: false },
+  ]);
   expect(() => addOriginalInvoice(ctx, { file, kind: 'image', productIds: [] })).toThrow(
     'قطعة واحدة',
   );

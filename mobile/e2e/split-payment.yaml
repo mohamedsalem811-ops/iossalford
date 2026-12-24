@@ -1,0 +1,57 @@
+# Phase M4. One sale paid in two ways: 200 in cash and the rest by card. (The amounts are typed on
+# the app's own keys, not the keyboard.)
+appId: com.salford.pos
+---
+- runFlow: subflows/open-jewelry.yaml
+- runFlow: subflows/add-ring.yaml
+- runFlow:
+    file: subflows/open-tab.yaml
+    env:
+      TAB: 'بيع'
+- tapOn:
+    id: 'sale-tile-Ring Zircon'
+- runFlow:
+    when:
+      visible:
+        id: 'cart-bar'
+    commands:
+      - tapOn:
+          id: 'cart-bar'
+- tapOn:
+    id: 'cart-checkout'
+- extendedWaitUntil:
+    visible:
+      id: 'checkout-phone|checkout-customer'
+    timeout: 30000
+- runFlow:
+    file: subflows/scroll-checkout.yaml
+    env:
+      ID: 'checkout-split'
+- tapOn:
+    id: 'checkout-split'
+- tapOn:
+    id: 'split-cash'
+- tapOn:
+    id: 'split-key-2'
+- tapOn:
+    id: 'split-key-0'
+- tapOn:
+    id: 'split-key-0'
+# What is left goes to the next way with one tap.
+- tapOn:
+    id: 'split-card'
+- assertVisible: '.*200.*150.*'
+- takeScreenshot: ${DEVICE}-split
+- tapOn:
+    id: 'split-use'
+- runFlow:
+    file: subflows/scroll-checkout.yaml
+    env:
+      ID: 'checkout-confirm'
+- tapOn:
+    id: 'checkout-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'sold-title'
+    timeout: 30000
+- takeScreenshot: ${DEVICE}-split-sold

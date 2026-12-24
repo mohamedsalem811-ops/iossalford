@@ -91,7 +91,7 @@ If anything is wrong, write the step number and what you saw (a screenshot helps
 
 | #   | Step                                                                                                                                   | What should happen                                                                                                                                      | iPhone | iPad |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---- |
-| 7.1 | الإيصالات: open the receipt of a sale.                                                                                                 | iPad: beside the list, **with the A4 page drawn in the preview** (the simulator could not picture it: please confirm here). iPhone: the receipt studio. | ☐      | ☐    |
+| 7.1 | الإدارة ← الإيصالات: open the receipt of a sale.                                                                                       | iPad: beside the menu, **with the A4 page drawn in the preview** (the simulator could not picture it: please confirm here). iPhone: the receipt studio. | ☐      | ☐    |
 | 7.2 | Try each design (SALFORD, SJ الرسمي, SJ الملكي, scarves designs), «رسمية بالأسعار» / «هدية بدون أسعار», «المواصفات والخامة تحت القطع». | The preview changes at once.                                                                                                                            | ☐      | ☐    |
 | 7.3 | «طباعة» to a printer and «مشاركة PDF» to Files and WhatsApp.                                                                           | One A4 page per receipt (more pages only for many pieces), Arabic and English names correct.                                                            | ☐      | ☐    |
 | 7.4 | A new receipt by hand (＋), with items you type.                                                                                       | Saved with its own number; search by number, customer and piece; filter by month and design.                                                            | ☐      | ☐    |
@@ -187,11 +187,26 @@ If anything is wrong, write the step number and what you saw (a screenshot helps
 
 ## 17. iPad only
 
-| #    | Step                                                                                 | What should happen                                                                     | iPad |
-| ---- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---- |
-| 17.1 | Turn the iPad sideways on الرئيسية, بيع (with a cart), المنتجات, الإيصالات, الإدارة. | The layout fills the width; nothing cut off; the cart panel stays beside the products. | ☐    |
-| 17.2 | Split View and Slide Over with another app at each size.                             | The app switches between the iPad and iPhone layouts cleanly.                          | ☐    |
-| 17.3 | A keyboard: the shortcuts (new sale, search, …).                                     | They work.                                                                             | ☐    |
+| #    | Step                                                                               | What should happen                                                                                                                            | iPad |
+| ---- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 17.1 | Turn the iPad sideways on الرئيسية, بيع (with a cart), المنتجات, الزبائن, الإدارة. | The layout fills the width; nothing cut off; the cart panel stays beside the products.                                                        | ☐    |
+| 17.2 | Split View and Slide Over with another app at each size.                           | The app switches between the iPad and iPhone layouts cleanly.                                                                                 | ☐    |
+| 17.3 | A keyboard: the shortcuts (new sale, search, …).                                   | They work.                                                                                                                                    | ☐    |
+| 17.4 | الرئيسية: tap «إظهار الربح», + , «تفاصيل الشهر», and a button in «المطلوب اليوم».  | The profit shows only after the tap; + shows four more shortcuts; the month opens with its chart and stock; the button opens the right place. | ☐    |
+| 17.5 | بيع: tap a piece, «الدفع», choose the cash received, add a customer, confirm.      | It all happens in the panel; the change is right; the sold receipt prints and shares; tapping a piece starts the next sale.                   | ☐    |
+| 17.6 | الزبائن: open a customer, then one of their sales, then go back twice.             | You stay in the الزبائن tab and end on the list.                                                                                              | ☐    |
+
+## 17b. Split payment, receiving, scanning, labels (build 4, owner)
+
+| #     | Step                                                                                             | What should happen                                                                                                        | iPad |
+| ----- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 17.7  | بيع → «الدفع» → split the payment: part كاش, the rest بطاقة. Then one with a part آجل.           | The parts must add up; آجل asks for a customer, and only that part is in the debts; the drawer counts the cash part only. | ☐    |
+| 17.8  | Return a piece of that sale.                                                                     | The money comes off the آجل part first, then goes back the ways it was paid.                                              | ☐    |
+| 17.9  | المنتجات → the box → «استلام بضاعة»: two pieces, quantities, a new cost, the supplier, then add. | The stock and the cost of both pieces change at once.                                                                     | ☐    |
+| 17.10 | There, scan a factory barcode, link it to a piece, then scan it in بيع.                          | It asks once; after that the scan puts the piece in the cart.                                                             | ☐    |
+| 17.11 | بيع → «مسح»: show the camera a barcode. Then the same with a Bluetooth scanner, camera closed.   | Each scan adds the piece; with the scanner no code stays written in a box, also with an Arabic keyboard.                  | ☐    |
+| 17.12 | «طباعة الملصقات»: print one A4 sheet at 100% size, one side, and scan a label.                   | Each label sits on its sticker and the scan finds the piece.                                                              | ☐    |
+| 17.13 | Restore a backup.                                                                                | The original invoices and the repair services are there after it.                                                         | ☐    |
 
 ## 18. Arabic, large text, VoiceOver
 

@@ -22,6 +22,7 @@ appId: com.salford.pos
 - tapOn:
     id: 'cart-checkout'
 - tapOn: 'آجل'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
@@ -32,8 +33,9 @@ appId: com.salford.pos
 - inputText: 'Sara'
 - tapOn:
     id: 'keyboard.toolbar.done'
+- runFlow: subflows/checkout-customer-close.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:
@@ -91,11 +93,13 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
 - tapOn:
     id: 'keyboard.toolbar.done'
+- runFlow: subflows/checkout-customer-close.yaml
 - assertVisible: '.*له رصيد 350.*'
 - tapOn:
     id: 'checkout-use-credit'
@@ -103,7 +107,7 @@ appId: com.salford.pos
     id: 'checkout-credit-use'
 - takeScreenshot: ${DEVICE}-use-credit
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:

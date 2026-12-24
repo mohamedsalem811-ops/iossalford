@@ -1191,6 +1191,102 @@ CREATE TRIGGER staff_ledger_new_uid AFTER INSERT ON staff_ledger WHEN NEW.uid IS
 END;
 `,
   },
+  {
+    version: 18,
+    name: 'split payment, barcodes and deliveries',
+    sql: `
+-- Split payment (M4): the money due on a sale (its total less a deposit and points), by the way it
+-- was paid. payment_method stays the main way. Every sum of money by way reads these columns.
+ALTER TABLE sales ADD COLUMN paid_cash INTEGER NOT NULL DEFAULT 0 CHECK (paid_cash >= 0);
+ALTER TABLE sales ADD COLUMN paid_card INTEGER NOT NULL DEFAULT 0 CHECK (paid_card >= 0);
+ALTER TABLE sales ADD COLUMN paid_transfer INTEGER NOT NULL DEFAULT 0 CHECK (paid_transfer >= 0);
+ALTER TABLE sales ADD COLUMN paid_credit INTEGER NOT NULL DEFAULT 0 CHECK (paid_credit >= 0);
+UPDATE sales SET
+  paid_cash     = CASE payment_method WHEN 'cash'     THEN max(0, total - deposit_used - points_paid) ELSE 0 END,
+  paid_card     = CASE payment_method WHEN 'card'     THEN max(0, total - deposit_used - points_paid) ELSE 0 END,
+  paid_transfer = CASE payment_method WHEN 'transfer' THEN max(0, total - deposit_used - points_paid) ELSE 0 END,
+  paid_credit   = CASE payment_method WHEN 'credit'   THEN max(0, total - deposit_used - points_paid) ELSE 0 END;
+-- A sale saved with its one way only (a restored older backup) is filled the same way.
+CREATE TRIGGER sales_new_paid AFTER INSERT ON sales
+WHEN NEW.paid_cash + NEW.paid_card + NEW.paid_transfer + NEW.paid_credit = 0
+  AND NEW.total > NEW.deposit_used + NEW.points_paid BEGIN
+  UPDATE sales SET
+    paid_cash     = CASE payment_method WHEN 'cash'     THEN total - deposit_used - points_paid ELSE 0 END,
+    paid_card     = CASE payment_method WHEN 'card'     THEN total - deposit_used - points_paid ELSE 0 END,
+    paid_transfer = CASE payment_method WHEN 'transfer' THEN total - deposit_used - points_paid ELSE 0 END,
+    paid_credit   = CASE payment_method WHEN 'credit'   THEN total - deposit_used - points_paid ELSE 0 END
+  WHERE rowid = NEW.rowid;
+END;
+CREATE INDEX sales_credit ON sales(customer_id) WHERE paid_credit > 0;
+-- The refund of a return, by the way it went back; refund_method stays the main way.
+ALTER TABLE returns ADD COLUMN back_cash INTEGER NOT NULL DEFAULT 0 CHECK (back_cash >= 0);
+ALTER TABLE returns ADD COLUMN back_card INTEGER NOT NULL DEFAULT 0 CHECK (back_card >= 0);
+ALTER TABLE returns ADD COLUMN back_transfer INTEGER NOT NULL DEFAULT 0 CHECK (back_transfer >= 0);
+ALTER TABLE returns ADD COLUMN back_balance INTEGER NOT NULL DEFAULT 0 CHECK (back_balance >= 0);
+ALTER TABLE returns ADD COLUMN back_debt INTEGER NOT NULL DEFAULT 0 CHECK (back_debt >= 0);
+UPDATE returns SET
+  back_cash     = CASE refund_method WHEN 'cash'     THEN refund ELSE 0 END,
+  back_card     = CASE refund_method WHEN 'card'     THEN refund ELSE 0 END,
+  back_transfer = CASE refund_method WHEN 'transfer' THEN refund ELSE 0 END,
+  back_balance  = CASE refund_method WHEN 'balance'  THEN refund ELSE 0 END,
+  back_debt     = CASE refund_method WHEN 'debt'     THEN refund ELSE 0 END;
+CREATE TRIGGER returns_new_back AFTER INSERT ON returns
+WHEN NEW.back_cash + NEW.back_card + NEW.back_transfer + NEW.back_balance + NEW.back_debt = 0
+  AND NEW.refund > 0 BEGIN
+  UPDATE returns SET
+    back_cash     = CASE refund_method WHEN 'cash'     THEN refund ELSE 0 END,
+    back_card     = CASE refund_method WHEN 'card'     THEN refund ELSE 0 END,
+    back_transfer = CASE refund_method WHEN 'transfer' THEN refund ELSE 0 END,
+    back_balance  = CASE refund_method WHEN 'balance'  THEN refund ELSE 0 END,
+    back_debt     = CASE refund_method WHEN 'debt'     THEN refund ELSE 0 END
+  WHERE rowid = NEW.rowid;
+END;
+-- The barcode the factory printed on a piece, linked once; the shop's own code (sku) scans too.
+ALTER TABLE products ADD COLUMN barcode TEXT CHECK (length(barcode) > 0);
+CREATE UNIQUE INDEX products_barcode ON products(barcode) WHERE barcode IS NOT NULL;
+-- A supplier's invoice, with its prices, among the original invoices: the owner alone sees it.
+ALTER TABLE original_invoices ADD COLUMN owner_only INTEGER NOT NULL DEFAULT 0
+  CHECK (owner_only IN (0, 1));
+-- A delivery from a supplier: pieces added to stock together, with what each cost. The stock
+-- moves are 'adjust' ones whose ref_id is the delivery line.
+CREATE TABLE deliveries (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  supplier    TEXT,
+  invoice_no  TEXT,
+  currency    TEXT NOT NULL CHECK (currency IN ('LYD', 'USD')),
+  rate        INTEGER,
+  pieces      INTEGER NOT NULL CHECK (pieces > 0),
+  total       INTEGER NOT NULL CHECK (total >= 0),
+  invoice_id  INTEGER REFERENCES original_invoices(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL,
+  month       TEXT NOT NULL,
+  by          TEXT,
+  by_name     TEXT,
+  uid         TEXT,
+  device      TEXT
+);
+CREATE INDEX deliveries_invoice ON deliveries(invoice_id);
+CREATE UNIQUE INDEX deliveries_uid ON deliveries(uid);
+CREATE TRIGGER deliveries_new_uid AFTER INSERT ON deliveries WHEN NEW.uid IS NULL BEGIN
+  UPDATE deliveries SET uid = lower(hex(randomblob(16))),
+    device = (SELECT value FROM settings WHERE key = 'device_id')
+  WHERE rowid = NEW.rowid;
+END;
+CREATE TABLE delivery_lines (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  delivery_id INTEGER NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE,
+  product_id  INTEGER REFERENCES products(id) ON DELETE SET NULL,
+  name        TEXT NOT NULL,
+  sku         TEXT NOT NULL,
+  quantity    INTEGER NOT NULL CHECK (quantity > 0),
+  cost        INTEGER NOT NULL CHECK (cost >= 0),
+  cost_usd    INTEGER CHECK (cost_usd >= 0),
+  old_cost    INTEGER NOT NULL
+);
+CREATE INDEX delivery_lines_delivery ON delivery_lines(delivery_id);
+CREATE INDEX delivery_lines_product ON delivery_lines(product_id);
+`,
+  },
 ];
 
 export const LATEST_VERSION = migrations[migrations.length - 1].version;

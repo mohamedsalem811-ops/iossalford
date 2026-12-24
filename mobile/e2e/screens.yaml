@@ -47,11 +47,11 @@ appId: com.salford.pos
           centerElement: true
           timeout: 60000
 - takeScreenshot: ${DEVICE}-p8-settings
-# Receipts: on iPad the receipt beside the list.
+# Receipts (in Management since M3): on iPad the receipt beside the menu.
 - runFlow:
-    file: subflows/open-tab.yaml
+    file: subflows/open-section.yaml
     env:
-      TAB: 'الإيصالات'
+      ID: 'manage-receipts'
 - tapOn:
     text: 'GR-.*'
 - takeScreenshot: ${DEVICE}-p8-receipts-portrait

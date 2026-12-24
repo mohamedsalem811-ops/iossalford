@@ -1,0 +1,15 @@
+# The amount to pay, ${AMOUNT} د.ل: on iPhone on the confirm button, on iPad above it (M2).
+appId: com.salford.pos
+---
+- runFlow:
+    when:
+      true: ${DEVICE != 'iPad'}
+    commands:
+      - assertVisible: '.*تأكيد البيع • ${AMOUNT} د.ل.*'
+- runFlow:
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - assertVisible:
+          id: 'checkout-total'
+          text: '${AMOUNT} د.ل'

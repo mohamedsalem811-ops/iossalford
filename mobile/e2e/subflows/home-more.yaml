@@ -1,0 +1,22 @@
+# The home's other shortcuts (repair, customer, receipt, new piece). iPhone: all are on the page,
+# and ${ID} is scrolled to. iPad (M3): they are behind +.
+appId: com.salford.pos
+---
+- runFlow:
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - tapOn:
+          id: 'quick-more'
+      - extendedWaitUntil:
+          visible:
+            id: ${ID}
+          timeout: 10000
+- runFlow:
+    when:
+      true: ${DEVICE != 'iPad'}
+    commands:
+      - runFlow:
+          file: scroll-form.yaml
+          env:
+            ID: ${ID}

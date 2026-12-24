@@ -1,0 +1,30 @@
+# Brings the checkout's element ${ID} into view. iPhone: the form scrolls (scroll-form.yaml).
+# iPad (M2): the sale is in the panel on the right (from 64% across, or from 60% at the least), so
+# the panel is swiped at 85% across until the element is above the button that stays at its end.
+appId: com.salford.pos
+---
+- runFlow:
+    when:
+      true: ${DEVICE != 'iPad'}
+    commands:
+      - runFlow:
+          file: scroll-form.yaml
+          env:
+            ID: ${ID}
+# The confirm button itself is always in view there.
+- runFlow:
+    when:
+      true: ${DEVICE == 'iPad' && ID != 'checkout-confirm'}
+    commands:
+      - repeat:
+          while:
+            notVisible:
+              id: ${ID}
+              above:
+                id: 'checkout-(confirm|need-customer|customer-done|more-done)'
+          times: 6
+          commands:
+            - swipe:
+                start: 85%, 60%
+                end: 85%, 40%
+                duration: 600

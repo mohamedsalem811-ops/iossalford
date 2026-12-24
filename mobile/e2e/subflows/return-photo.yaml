@@ -10,6 +10,10 @@
 # up to twice, if it hasn't come within 30 seconds.
 appId: com.salford.pos
 ---
+- runFlow:
+    file: scroll-form.yaml
+    env:
+      ID: 'cond-yes-1'
 - tapOn:
     id: 'cond-yes-0'
 - tapOn:

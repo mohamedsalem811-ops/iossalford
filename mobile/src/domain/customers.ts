@@ -1,6 +1,7 @@
 import { nameKey } from '@/lib/names';
 import { latinDigits, sanitize } from '@/lib/digits';
 import { MONTH_NAMES } from '@/lib/dates';
+import { matchesSearch, searchKey, searchWhere } from '@/lib/search';
 
 import { can } from '@/staff/permissions';
 import { allow, clean, nowStamp, RuleError, type Ctx } from './context';
@@ -217,12 +218,13 @@ export function listCustomers(ctx: Ctx, search = '', fullPhones = true): Custome
   const digits = sanitize(q, 'integer');
   const key = fullPhones ? `%${digits.replace(/^0+/, '')}%` : (phoneKey(digits) ?? '');
   // A customer added from a sale by phone only is named "زبون 0912345678": part of a number
-  // must not find it by its name either.
-  const byName = fullPhones || !/\d{3}/.test(q) ? 1 : 0;
+  // must not find it by its name either, nor a number typed in small groups ("09 12").
+  const byName = fullPhones || digits.length < 3;
+  const found = searchWhere(q, [...(byName ? ['name GLOB ?'] : []), 'area GLOB ?'])!;
   return ctx.db
     .all<Row>(
-      `SELECT * FROM customers WHERE (? AND name LIKE ?) OR (? <> '' AND phone_key LIKE ?) OR area LIKE ? ORDER BY name COLLATE NOCASE`,
-      [byName, `%${q}%`, fullPhones ? digits : key, key, `%${q}%`],
+      `SELECT * FROM customers WHERE ${found.sql} OR (? <> '' AND phone_key LIKE ?) ORDER BY name COLLATE NOCASE`,
+      [...found.params, fullPhones ? digits : key, key],
     )
     .map(toCustomer);
 }
@@ -243,19 +245,21 @@ export function customerSuggestions(
     return c ? [c] : [];
   }
   // The name is matched in the database (name_key); the phone, when digits are typed, here.
-  return ctx.db
+  const found = searchWhere(q, ['name_key GLOB ?']);
+  if (!found) return [];
+  const rows = ctx.db
     .all<Row>(
-      `SELECT * FROM customers WHERE instr(name_key, ?) > 0 OR (? AND phone IS NOT NULL)
+      `SELECT * FROM customers WHERE ${found.sql} OR (? AND phone IS NOT NULL)
        ORDER BY id DESC`,
-      [q, digits.length >= 3 ? 1 : 0],
+      [...found.params, digits.length >= 3 ? 1 : 0],
     )
-    .map(toCustomer)
-    .filter(
-      (c) =>
-        nameKey(c.name).includes(q) ||
-        (digits.length >= 3 && sanitize(c.phone ?? '', 'integer').includes(digits)),
-    )
-    .slice(0, limit);
+    .map(toCustomer);
+  const byPhone = (c: Customer) =>
+    digits.length >= 3 && sanitize(c.phone ?? '', 'integer').includes(digits);
+  // The words as typed ("سارة أ" is سارة أحمد, not سارة محمد); in any order only when none has them so.
+  const typed = searchKey(q);
+  const exact = rows.filter((c) => searchKey(nameKey(c.name)).includes(typed) || byPhone(c));
+  return (exact.length ? exact : rows.filter((c) => matchesSearch(q, [c.name]))).slice(0, limit);
 }
 
 export type CustomerInput = {
