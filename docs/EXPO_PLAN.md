@@ -1185,7 +1185,7 @@ Asked for by the owner on 2026-12-24 after a study of the whole app. The shop se
   - **M4.3 Scanning:** a Bluetooth scanner (read by the place of the keys, so the iPad's keyboard language does not matter: `modules/key-commands`, `src/lib/scan-keys.ts`) or the camera, in the sale, receiving and labels pages. What a scanner types into the field in use is taken out again (`src/lib/typing.ts`). A factory's barcode is linked to its piece once, from the receiving page, and removed in the stock sheet.
   - **M4.4 Labels** (Products → the box → «طباعة الملصقات»): name, price (shown or hidden) and the piece's own code as Code 128, on A4 stickers (24 of 70 × 37 mm a sheet) or a label printer (50 × 25 mm). iPadOS prints to AirPrint printers only. Every label drawn at 203 and 300 dpi was read back by a barcode reader; no real scanner, camera or printer was tried.
   - **Fixed on the way:** restoring a backup left out the original invoices, the list of repair services and the services ticked on repairs, although the backup files hold them. A test now fails if any table is left out.
-  - **Checks:** all tests, the speed test (3 of 3); expo-doctor's one failure is newer patch versions, left as they are. `e2e/split-payment.yaml` and `e2e/receive-stock.yaml` are written, not run. After the owner installs build 4: `npm run update:record`.
+  - **Checks:** all tests, the speed test (3 of 3); expo-doctor's one failure is newer patch versions, left as they are. `e2e/split-payment.yaml` and `e2e/receive-stock.yaml` are written, not run. Build 4 (CI run 51521450699) installed by the owner on 2026-12-24 and recorded for instant updates.
 
 ### Phase 11: Apple Developer account and the App Store
 
