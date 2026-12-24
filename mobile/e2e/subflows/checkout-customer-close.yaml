@@ -1,0 +1,13 @@
+# Back from the customer to the payment. iPhone: the same form, nothing to do.
+appId: com.salford.pos
+---
+- runFlow:
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - tapOn:
+          id: 'checkout-customer-done'
+      - extendedWaitUntil:
+          visible:
+            id: 'checkout-confirm'
+          timeout: 10000

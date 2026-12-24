@@ -9,6 +9,7 @@ import { allBalances } from '@/domain/debts';
 import { isVip, spendingByCustomer } from '@/domain/customer-stats';
 import { getRewards } from '@/domain/rewards';
 import { spendText } from '@/features/customers/model';
+import { useCustomerLinks } from '@/features/customers/use-customer-links';
 import { CustomerRow } from '@/features/customers/customer-row';
 import { useOnDataChanged } from '@/state/data-events';
 import { useCtx } from '@/state/system-db';
@@ -18,7 +19,7 @@ import { errorBoundary } from '@/components/error-screen';
 import { useSearchShortcut, useShortcut } from '@/lib/key-commands';
 import { typed } from '@/lib/typing';
 
-/** Management → Customers: search by name, phone or area; add; open for details and debts. */
+/** The customers tab (M3), and Management → Customers: search by name, phone or area; add; open for details and debts. */
 export default function CustomersRoute() {
   const ctx = useCtx();
   const readable = useReadable();
@@ -27,6 +28,7 @@ export default function CustomersRoute() {
   const add = () =>
     router.push({ pathname: '/[system]/customer-form/[id]', params: { system, id: 'new' } });
   useShortcut('new', add);
+  const { openCustomer, openCare } = useCustomerLinks(system);
   const [search, setSearch] = useState('');
   const fullPhones = useCan('customers.phones');
   const exactSpend = useCan('customers.spend');
@@ -61,12 +63,7 @@ export default function CustomersRoute() {
         onCancelButtonPress={() => setSearch('')}
       />
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon="gift"
-          accessibilityLabel="متابعة الزبائن"
-          onPress={() =>
-            router.push({ pathname: '/[system]/more/customer-care', params: { system } })
-          }>
+        <Stack.Toolbar.Button icon="gift" accessibilityLabel="متابعة الزبائن" onPress={openCare}>
           متابعة الزبائن
         </Stack.Toolbar.Button>
         <Stack.Toolbar.Button icon="plus" accessibilityLabel="زبون جديد" onPress={add}>
@@ -104,12 +101,7 @@ export default function CustomersRoute() {
             balance={item.balance}
             vip={item.vip}
             spent={item.spent}
-            onPress={() =>
-              router.push({
-                pathname: '/[system]/more/customer/[id]',
-                params: { system, id: String(item.customer.id) },
-              })
-            }
+            onPress={() => openCustomer(item.customer.id)}
           />
         )}
       />

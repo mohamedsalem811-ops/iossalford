@@ -13,6 +13,8 @@ const NAMES = [
   '(tabs)/more/sale/[id]',
   '(tabs)/more/returns',
   '(tabs)/more/customers',
+  '(tabs)/more/receipts',
+  '(tabs)/more/month',
   '(tabs)/more/customer/[id]',
   '(tabs)/more/debts',
   'customer-form/[id]',

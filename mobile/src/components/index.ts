@@ -10,7 +10,7 @@ export { FormHeader } from './form-header';
 export { Icon } from './icon';
 export { KEYBOARD_GAP, KeyboardBar, useSheetBottomSpace } from './keyboard-bar';
 export { ListGroup, ListRow } from './list-group';
-export { Logo } from './logo';
+export { Logo, LogoName } from './logo';
 export { Meter } from './meter';
 export { Screen, TAB_BAR_CLEARANCE } from './screen';
 export { EmptyState, SectionHeader } from './section';

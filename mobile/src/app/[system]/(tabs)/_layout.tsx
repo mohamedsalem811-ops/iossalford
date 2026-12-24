@@ -53,9 +53,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>المنتجات</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'shippingbox', selected: 'shippingbox.fill' }} />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="receipts">
-        <NativeTabs.Trigger.Label>الإيصالات</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'doc.text', selected: 'doc.text.fill' }} />
+      <NativeTabs.Trigger name="customers">
+        <NativeTabs.Trigger.Label>الزبائن</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="more">
         <NativeTabs.Trigger.Label>الإدارة</NativeTabs.Trigger.Label>

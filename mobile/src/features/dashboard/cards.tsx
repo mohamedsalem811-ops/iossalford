@@ -1,11 +1,10 @@
-import type { SymbolViewProps } from 'expo-symbols';
 import { shownName } from '@/domain/customers';
 import { useCan } from '@/staff/use-can';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Card, HeroCard, Icon, ListGroup, ListRow, Segmented, Stat, Text } from '@/components';
 import { copyReminderTitle } from '@/backup/model';
-import type { AlertKind, OwnerAlert } from '@/domain/alerts';
+import type { OwnerAlert } from '@/domain/alerts';
 import { PAYMENT_LABELS } from '@/domain/checkout';
 import { DailyChart } from '@/features/dashboard/daily-chart';
 import { cashVsCredit, type DashboardData } from '@/features/dashboard/model';
@@ -15,6 +14,7 @@ import { formatDinars, formatLyd } from '@/lib/money';
 import { spacing, useTheme, type SystemId } from '@/theme';
 
 import { Grid, KpiTile, Title } from './layout';
+import { ALERT_ICONS, MAX_ALERTS } from './todo';
 
 /** What the home screen's cards and header can open. */
 export type DashboardActions = {
@@ -34,6 +34,11 @@ export type DashboardActions = {
   onOpenStaff?: () => void;
   /** تقرير الموظفين on a month, to add its bonuses to the accounts (phase L). */
   onOpenStaffReport?: (month: MonthKey) => void;
+  /** Today's shift: open, count or close it; an employee's: the shifts (iPad, M3). */
+  onOpenShift?: () => void;
+  onOpenShifts?: () => void;
+  /** تفاصيل الشهر: the chart, the breakdowns, the latest sales and the stock (iPad, M3). */
+  onOpenMonth?: () => void;
   /** Today's card: the end-of-day summary. */
   onOpenDay?: () => void;
   /** An alert (phase S6): what happened, open it, or mark it seen. */
@@ -102,21 +107,6 @@ export function TodayCard({
     </HeroCard>
   );
 }
-
-/** The most alerts listed at once; the rest show as they are seen. */
-const MAX_ALERTS = 5;
-
-const ALERT_ICONS: Record<AlertKind, SymbolViewProps['name']> = {
-  discounts: 'tag',
-  approvals: 'checkmark.shield',
-  quickReturn: 'arrow.uturn.backward.circle',
-  wrongPins: 'lock.trianglebadge.exclamationmark',
-  shortage: 'banknote',
-  clock: 'clock.badge.exclamationmark',
-  log: 'list.bullet.clipboard',
-  invoice: 'doc.text.magnifyingglass',
-  reset: 'key.horizontal',
-};
 
 export function AttentionCard({
   data,

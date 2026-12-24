@@ -1,4 +1,16 @@
-import { cashVsCredit, chartBars, monthChoices, ranked } from './model';
+import { addToCart, type CartLine } from '@/domain/cart';
+import { checkout } from '@/domain/checkout';
+import { getProduct, saveProduct } from '@/domain/products';
+import { makeCtx } from '@/domain/testing/ctx';
+
+import {
+  cashVsCredit,
+  changePercent,
+  chartBars,
+  monthChoices,
+  ranked,
+  readDashboard,
+} from './model';
 
 describe('the dashboard rules', () => {
   it('offers this month and every month with sales, newest first', () => {
@@ -48,5 +60,29 @@ describe('the dashboard rules', () => {
       paid: 16,
       credit: 7,
     });
+  });
+});
+
+describe('this month against the last, up to the same day', () => {
+  it('gives the change with its sign, or nothing to compare', () => {
+    expect(changePercent({ now: 1_120, before: 1_000 })).toBe('+12%');
+    expect(changePercent({ now: 950, before: 1_000 })).toBe('-5%');
+    expect(changePercent({ now: 1_000, before: 1_000 })).toBe('0%');
+    expect(changePercent({ now: 1_000, before: 0 })).toBeNull();
+  });
+  it('leaves out last month’s sales after this day of the month', () => {
+    const ctx = makeCtx('jewelry', new Date(2026, 9, 5, 12));
+    const id = saveProduct(ctx, { name: 'Ring', category: 'خواتم', price: 100_000, stock: 9 });
+    const sell = (at: Date) => {
+      ctx.setNow(at);
+      const cart = (addToCart([], getProduct(ctx, id)!, 'Ring', 1) as { cart: CartLine[] }).cart;
+      checkout(ctx, { cart, paymentMethod: 'cash' });
+    };
+    sell(new Date(2026, 9, 5, 12));
+    sell(new Date(2026, 9, 28, 12)); // after the 9th: not compared
+    sell(new Date(2026, 10, 9, 12));
+    const none = { lastCopied: null, firstBackup: null };
+    expect(readDashboard(ctx, '2026-11', none).soFar).toEqual({ now: 100_000, before: 100_000 });
+    ctx.close();
   });
 });

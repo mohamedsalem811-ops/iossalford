@@ -6,6 +6,10 @@ appId: com.salford.pos
     file: open-tab.yaml
     env:
       TAB: 'الرئيسية'
+- runFlow:
+    file: home-more.yaml
+    env:
+      ID: 'quick-product'
 - tapOn:
     id: 'quick-product'
 - extendedWaitUntil:

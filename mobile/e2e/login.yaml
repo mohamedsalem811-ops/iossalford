@@ -32,8 +32,15 @@ appId: com.salford.pos
 - runFlow:
     file: subflows/open-tab.yaml
     env:
-      TAB: 'الإيصالات'
-- assertVisible: 'لا توجد إيصالات بعد'
+      TAB: 'الزبائن'
+- assertVisible: 'لا يوجد زبائن بعد'
+- runFlow:
+    file: subflows/open-section.yaml
+    env:
+      ID: 'manage-receipts'
+- extendedWaitUntil:
+    visible: 'لا توجد إيصالات بعد'
+    timeout: 30000
 - runFlow:
     file: subflows/open-tab.yaml
     env:

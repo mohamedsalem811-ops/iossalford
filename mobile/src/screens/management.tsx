@@ -10,8 +10,10 @@ export type ManageTarget =
   | 'shift'
   | 'shifts'
   | 'daySummary'
+  | 'month'
   | 'staffReport'
   | 'sales'
+  | 'receipts'
   | 'orders'
   | 'repairs'
   | 'returns'
@@ -43,6 +45,7 @@ export const GROUPS: { title: string; rows: Row[] }[] = [
     rows: [
       { target: 'shift', icon: 'clock.badge.checkmark', title: 'الوردية' },
       { target: 'sales', icon: 'list.bullet.rectangle', title: 'سجل المبيعات' },
+      { target: 'receipts', icon: 'doc.text', title: 'الإيصالات' },
       { target: 'orders', icon: 'shippingbox', title: 'الطلبات بعربون' },
       { target: 'repairs', icon: 'wrench.and.screwdriver', title: 'الصيانة' },
       { target: 'returnFind', icon: 'arrow.left.arrow.right.circle', title: 'مرتجع أو استبدال' },
@@ -61,6 +64,7 @@ export const GROUPS: { title: string; rows: Row[] }[] = [
     title: 'المال',
     rows: [
       { target: 'daySummary', icon: 'calendar', title: 'ملخص اليوم' },
+      { target: 'month', icon: 'chart.xyaxis.line', title: 'تفاصيل الشهر' },
       { target: 'shifts', icon: 'tray.full', title: 'الورديات وعدّ النقد' },
       { target: 'expenses', icon: 'banknote', title: 'المصروفات' },
       { target: 'profits', icon: 'chart.pie', title: 'الأرباح' },

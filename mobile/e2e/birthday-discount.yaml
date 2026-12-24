@@ -97,6 +97,7 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
@@ -106,14 +107,15 @@ appId: com.salford.pos
     id: 'checkout-known-birthday'
     text: '.*خصم 10% متاح حتى.*'
 - assertNotVisible: '.*يحتاج موافقة المالك.*'
+- runFlow: subflows/checkout-customer-close.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-birthday'
 - takeScreenshot: ${DEVICE}-checkout-birthday-ready
 # Confirming without it: asked once, and offered.
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:
@@ -121,13 +123,16 @@ appId: com.salford.pos
 - assertVisible: 'لم يستخدم الزبون خصم عيد الميلاد؟'
 - tapOn: 'استخدام خصم عيد الميلاد.*'
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - assertVisible:
     id: 'checkout-birthday-off'
     text: '− 35 د.ل'
-- assertVisible: '.*تأكيد البيع • 315 د.ل.*'
+- runFlow:
+    file: subflows/checkout-amount.yaml
+    env:
+      AMOUNT: '315'
 - takeScreenshot: ${DEVICE}-checkout-birthday-on
 - tapOn:
     id: 'checkout-confirm'
@@ -169,13 +174,15 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
 - tapOn:
     id: 'keyboard.toolbar.done'
+- runFlow: subflows/checkout-customer-close.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-birthday-used'
 - assertNotVisible:

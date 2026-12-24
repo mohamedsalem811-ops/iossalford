@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { receiptForSale } from '@/domain/receipts';
 import { orderOfSale } from '@/domain/orders';
 import { getSale } from '@/domain/sales';
+import { useCustomerLinks } from '@/features/customers/use-customer-links';
 import { SaleDetail } from '@/features/sales/sale-detail';
 import { useOnDataChanged } from '@/state/data-events';
 import { useCtx } from '@/state/system-db';
@@ -22,6 +23,7 @@ export default function SaleRoute() {
     }),
     [ctx, id],
   );
+  const { openCustomer } = useCustomerLinks(system);
   const [data, setData] = useState(read);
   const refresh = useCallback(() => setData(read()), [read]);
   useFocusEffect(refresh);
@@ -49,12 +51,7 @@ export default function SaleRoute() {
             params: { system, id: String(receiptId) },
           })
         }
-        onCustomer={(customerId) =>
-          router.push({
-            pathname: '/[system]/more/customer/[id]',
-            params: { system, id: String(customerId) },
-          })
-        }
+        onCustomer={openCustomer}
         onDeleted={() => router.back()}
       />
     </>

@@ -88,6 +88,8 @@ jest.mock('@/features/dashboard/model', () => ({
       netProfitUsd: 0,
     },
     daily: [],
+    shift: null,
+    soFar: { now: 0, before: 0 },
     attention: {
       low: [],
       lowCount: 0,
@@ -214,7 +216,9 @@ it('sets up both PINs, opens a system, switches, and locks in the background', a
   expect(router.getPathname()).toBe('/scarves');
   await enter(SCARVES);
   expect(await screen.findByText('مبيعات اليوم')).toBeOnTheScreen();
-  expect(screen.getByText('وشاح')).toBeOnTheScreen();
+  // The scarves' own home: its + adds a design, not a piece.
+  await fireEvent.press(screen.getByTestId('quick-more'));
+  expect(screen.getByText('تصميم جديد')).toBeOnTheScreen();
 });
 
 it('sends an unknown system address back to the choice', async () => {

@@ -21,7 +21,7 @@ appId: com.salford.pos
           commands:
             - takeScreenshot: ${DEVICE}-tab-bar-minimised
             - tapOn:
-                text: 'الرئيسية|بيع|المنتجات|الإيصالات|الإدارة'
+                text: 'الرئيسية|بيع|المنتجات|الزبائن|الإدارة'
                 selected: true
       # If the bar is still shrunk, the page is scrolled back to its top, the other way iOS opens it.
       - runFlow:

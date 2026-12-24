@@ -370,6 +370,14 @@ export function listShifts(ctx: Ctx, page?: Page): Shift[] {
   return ctx.db.all<Row>(`SELECT * FROM shifts ORDER BY id DESC${pageSql(page)}`).map(toShift);
 }
 
+/** The shifts open now, the newest first (the owner). */
+export function openShifts(ctx: Ctx): Shift[] {
+  allowView(ctx, 'shifts.view');
+  return ctx.db
+    .all<Row>('SELECT * FROM shifts WHERE closed_at IS NULL ORDER BY id DESC')
+    .map(toShift);
+}
+
 /** The shifts open at any time between `from` and `to` (times "2026-11-13"), oldest first. */
 export function listShiftsOn(ctx: Ctx, from: string, to: string): Shift[] {
   allowView(ctx, 'shifts.view');

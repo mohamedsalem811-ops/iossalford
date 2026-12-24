@@ -262,3 +262,44 @@ function ScarvesMark({
     </>
   );
 }
+
+/** The shop's name alone, small enough for the corner of a screen (iPad's home, M3). */
+export function LogoName({ system }: { system: SystemId }) {
+  const { colors } = useTheme();
+  const jewelry = system === 'jewelry';
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={jewelry ? 'SALFORD jewelry' : 'SALFORD scarfs'}
+      style={{ direction: 'ltr', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 2 }}>
+        <Text
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={{
+            fontFamily: jewelry ? fonts.logoJewelryText : fonts.logoScarvesText,
+            fontSize: 24,
+            lineHeight: 28,
+            letterSpacing: jewelry ? 0.3 : 3,
+            color: colors.text,
+          }}>
+          SALFORD
+        </Text>
+        <Star size={11} color={colors.text} />
+      </View>
+      <Text
+        allowFontScaling={false}
+        numberOfLines={1}
+        style={{
+          fontFamily: jewelry ? fonts.logoJewelryLight : fonts.logoScarvesItalic,
+          fontSize: 13,
+          lineHeight: 16,
+          letterSpacing: jewelry ? 0 : 2,
+          color: colors.accent,
+        }}>
+        {jewelry ? 'jewelry' : 'scarfs'}
+      </Text>
+    </View>
+  );
+}

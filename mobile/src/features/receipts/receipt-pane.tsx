@@ -10,7 +10,7 @@ import { receiptDoc, templateName } from './model';
 import { ReceiptPreview } from './receipt-preview';
 
 /**
- * iPad: the receipt chosen in the list, beside it: its number, customer and total, the actions,
+ * iPad: the receipt chosen in the list: its number, customer and total, the actions,
  * and the receipt as it prints.
  */
 export function ReceiptPane({

@@ -21,13 +21,15 @@ appId: com.salford.pos
 - tapOn:
     id: 'cart-checkout'
 - tapOn: 'آجل'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-name'
 - inputText: 'Sara'
 - tapOn:
     id: 'keyboard.toolbar.done'
+- runFlow: subflows/checkout-customer-close.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:

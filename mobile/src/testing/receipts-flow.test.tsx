@@ -11,8 +11,8 @@ import { Alert } from 'react-native';
 import RootLayout from '@/app/_layout';
 import SystemLayout from '@/app/[system]/_layout';
 import TabsLayout from '@/app/[system]/(tabs)/_layout';
-import ReceiptsStack from '@/app/[system]/(tabs)/receipts/_layout';
-import Receipts from '@/app/[system]/(tabs)/receipts/index';
+import ManagementLayout from '@/app/[system]/(tabs)/more/_layout';
+import Receipts from '@/app/[system]/(tabs)/more/receipts';
 import ReceiptRoute from '@/app/[system]/receipt/[id]';
 import type { Ctx } from '@/domain/context';
 import { saveProduct } from '@/domain/products';
@@ -110,8 +110,8 @@ const routes = {
   index: () => null,
   '[system]/_layout': SystemLayout,
   '[system]/(tabs)/_layout': TabsLayout,
-  '[system]/(tabs)/receipts/_layout': ReceiptsStack,
-  '[system]/(tabs)/receipts/index': Receipts,
+  '[system]/(tabs)/more/_layout': ManagementLayout,
+  '[system]/(tabs)/more/receipts': Receipts,
   '[system]/receipt/[id]': ReceiptRoute,
 };
 
@@ -128,7 +128,7 @@ it('makes a receipt by hand: checks, pieces from the stock, the number on save',
     price: 350_000,
     stock: 3,
   });
-  const app = await renderRouter(routes, { initialUrl: '/jewelry/receipts' });
+  const app = await renderRouter(routes, { initialUrl: '/jewelry/more/receipts' });
 
   expect(await screen.findByText('لا توجد إيصالات بعد')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'إيصال جديد' }));

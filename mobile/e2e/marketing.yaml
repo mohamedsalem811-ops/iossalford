@@ -69,10 +69,7 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
-- extendedWaitUntil:
-    visible:
-      id: 'checkout-phone'
-    timeout: 30000
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
@@ -81,8 +78,16 @@ appId: com.salford.pos
 - inputText: 'Mona'
 - tapOn:
     id: 'keyboard.toolbar.done'
+- runFlow: subflows/checkout-customer-close.yaml
+# iPad: the note and the gift are a step of the panel.
 - runFlow:
-    file: subflows/scroll-form.yaml
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - tapOn:
+          id: 'checkout-more'
+- runFlow:
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-gift-toggle'
 - tapOn:
@@ -96,9 +101,11 @@ appId: com.salford.pos
 - tapOn:
     id: 'keyboard.toolbar.done'
 - runFlow:
-    file: subflows/scroll-to-field.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-gift-day'
+- tapOn:
+    id: 'checkout-gift-day'
 - inputText: '21'
 - tapOn:
     id: 'keyboard.toolbar.done'
@@ -109,7 +116,13 @@ appId: com.salford.pos
     id: 'keyboard.toolbar.done'
 - takeScreenshot: ${DEVICE}-checkout-gift
 - runFlow:
-    file: subflows/scroll-form.yaml
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - tapOn:
+          id: 'checkout-more-done'
+- runFlow:
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:

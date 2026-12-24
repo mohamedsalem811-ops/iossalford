@@ -40,14 +40,16 @@ appId: com.salford.pos
 - tapOn:
     id: 'cart-checkout'
 - tapOn: 'آجل'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-name'
 - inputText: 'Sara'
 # Closes the keyboard with the app's own \"تم\" bar (Maestro's hideKeyboard can't, since 2026).
 - tapOn:
     id: 'keyboard.toolbar.done'
+- runFlow: subflows/checkout-customer-close.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:
@@ -65,37 +67,69 @@ appId: com.salford.pos
       TAB: 'الرئيسية'
 - assertVisible:
     id: 'today-total'
-- assertVisible: 'مدفوع 350 د.ل • آجل 350 د.ل'
-- assertVisible:
-    id: 'attention-debts'
-- takeScreenshot: ${DEVICE}-dashboard-top
-- scrollUntilVisible:
-    element:
-      id: 'daily-chart'
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- takeScreenshot: ${DEVICE}-dashboard-chart
-# Swiped at the page's edge: Maestro's scroll starts at the middle of the screen, which here is
-# the native segmented control (الصنف / الماركة / الدفع), and a drag starting on it doesn't
-# scroll the page (run 57). The last swipe brings the whole card up (the page stops at its end).
-- repeat:
-    while:
-      notVisible:
-        id: 'stock-summary'
-    times: 4
+- runFlow:
+    when:
+      true: ${DEVICE != 'iPad'}
     commands:
+      - assertVisible: 'مدفوع 350 د.ل • آجل 350 د.ل'
+      - assertVisible:
+          id: 'attention-debts'
+      - takeScreenshot: ${DEVICE}-dashboard-top
+      - scrollUntilVisible:
+          element:
+            id: 'daily-chart'
+          direction: DOWN
+          centerElement: true
+          timeout: 60000
+      - takeScreenshot: ${DEVICE}-dashboard-chart
+      # Swiped at the page's edge: Maestro's scroll starts at the middle of the screen, which here is
+      # the native segmented control (الصنف / الماركة / الدفع), and a drag starting on it doesn't
+      # scroll the page (run 57). The last swipe brings the whole card up (the page stops at its end).
+      - repeat:
+          while:
+            notVisible:
+              id: 'stock-summary'
+          times: 4
+          commands:
+            - swipe:
+                start: 3%, 80%
+                end: 3%, 30%
+                duration: 400
       - swipe:
           start: 3%, 80%
           end: 3%, 30%
           duration: 400
-- swipe:
-    start: 3%, 80%
-    end: 3%, 30%
-    duration: 400
-- assertVisible:
-    id: 'stock-summary'
-- takeScreenshot: ${DEVICE}-dashboard-bottom
+      - assertVisible:
+          id: 'stock-summary'
+      - takeScreenshot: ${DEVICE}-dashboard-bottom
+# iPad (M3): one screen; the chart and the stock are on the month's own page.
+- runFlow:
+    when:
+      true: ${DEVICE == 'iPad'}
+    commands:
+      - assertVisible:
+          id: 'today-cash'
+          text: '350'
+      - assertVisible:
+          id: 'today-credit'
+          text: '350'
+      - assertVisible:
+          id: 'attention-debts'
+      - assertVisible:
+          id: 'home-todo'
+      - takeScreenshot: ${DEVICE}-dashboard-top
+      - tapOn:
+          id: 'home-month'
+      - extendedWaitUntil:
+          visible:
+            id: 'tile-net-sales'
+          timeout: 30000
+      - scrollUntilVisible:
+          element:
+            id: 'stock-summary'
+          direction: DOWN
+          timeout: 60000
+      - takeScreenshot: ${DEVICE}-dashboard-month
 # The full check before 10.0: a long press on a piece asks the quantity and price first.
 - runFlow:
     file: subflows/open-tab.yaml

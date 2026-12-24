@@ -67,6 +67,12 @@ export function monthTitle(key: MonthKey): string {
   return p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : key;
 }
 
+/** "نوفمبر": the month alone, where the year is plain. */
+export function monthName(key: MonthKey): string {
+  const p = parseMonthKey(key);
+  return p ? MONTH_NAMES[p.month - 1] : key;
+}
+
 /** Moves a month key by `delta` months (negative goes back). */
 export function addMonths(key: MonthKey, delta: number): MonthKey {
   const p = parseMonthKey(key);

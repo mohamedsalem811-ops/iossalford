@@ -26,6 +26,7 @@ import {
 } from '@/domain/reports';
 import { listSales, saleMonths, type Sale } from '@/domain/sales';
 import { getRate } from '@/domain/settings';
+import { openShiftOf, openShifts, shiftTotals } from '@/domain/shifts';
 import { addMonths, monthKey, type MonthKey } from '@/lib/dates';
 import { healthProblem } from '@/db/health';
 
@@ -120,7 +121,49 @@ export type DashboardData = {
   bySeller: RankedRow[];
   latest: Sale[];
   stock: ReturnType<typeof stockSummary>;
+  /** iPad's one-screen home (M3): the open shift, and this month against the last up to today. */
+  shift: HomeShift | null;
+  soFar: { now: number; before: number };
 };
+
+/** The shift open now: the owner's own, else the newest one an employee has open. */
+export type HomeShift = {
+  id: number;
+  mine: boolean;
+  name: string;
+  openedAt: string;
+  /** What should be in the drawer: the owner's screen only, never an employee's (S5). */
+  drawer: number;
+};
+
+function homeShift(ctx: Ctx): HomeShift | null {
+  if (!can(ctx.actor, 'shifts.view')) return null;
+  const own = openShiftOf(ctx);
+  const shift = own ?? openShifts(ctx)[0];
+  if (!shift) return null;
+  return {
+    id: shift.id,
+    mine: !!own,
+    name: shift.personName,
+    openedAt: shift.openedAt,
+    drawer: shiftTotals(ctx, shift).expected,
+  };
+}
+
+/** This month's sales and last month's up to the same day, so a new month compares fairly. */
+function soFar(ctx: Ctx, now: Date): { now: number; before: number } {
+  const month = monthKey(now);
+  const upTo = (m: MonthKey) =>
+    dailySales(ctx, m).reduce((t, d) => (d.day <= now.getDate() ? t + d.total : t), 0);
+  return { now: upTo(month), before: upTo(addMonths(month, -1)) };
+}
+
+/** "+12%", "-5%"; null when last month had no sales by this day. */
+export function changePercent({ now, before }: { now: number; before: number }): string | null {
+  if (before <= 0) return null;
+  const p = Math.round(((now - before) / before) * 100);
+  return `${p > 0 ? '+' : ''}${p}%`;
+}
 
 function backupReminder(lastCopied: Date | null, now: Date, firstBackup: Date | null) {
   const days = copyOverdueDays(lastCopied, now, firstBackup);
@@ -178,5 +221,7 @@ export function readDashboard(
     bySeller: ranked(breakdown(ctx, [month], 'seller')),
     latest: listSales(ctx, {}, { limit: 5 }),
     stock,
+    shift: homeShift(ctx),
+    soFar: soFar(ctx, now),
   };
 }

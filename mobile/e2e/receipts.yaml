@@ -1,4 +1,5 @@
-# Phase 6: the receipt of a sale in the Receipts tab (on iPad, beside the list).
+# Phase 6: the receipt of a sale in Management → الإيصالات (M3; on iPad it opens beside
+# the menu).
 appId: com.salford.pos
 ---
 - runFlow: subflows/open-jewelry.yaml
@@ -7,9 +8,9 @@ appId: com.salford.pos
 - tapOn:
     id: 'sold-new-sale'
 - runFlow:
-    file: subflows/open-tab.yaml
+    file: subflows/open-section.yaml
     env:
-      TAB: 'الإيصالات'
+      ID: 'manage-receipts'
 - extendedWaitUntil:
     visible:
       id: 'receipts-summary'
@@ -28,7 +29,7 @@ appId: com.salford.pos
       - extendedWaitUntil:
           visible: 'Receipt No:'
           timeout: 30000
-      - takeScreenshot: ${DEVICE}-receipt-beside-list
+      - takeScreenshot: ${DEVICE}-receipt-beside-menu
 - runFlow:
     when:
       visible:

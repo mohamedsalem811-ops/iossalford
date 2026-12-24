@@ -21,6 +21,7 @@ import {
 } from '@/domain/customers';
 import { getMarketing } from '@/domain/marketing';
 import { birthdayOn, birthdayUsed, getBirthday, windowEnd, windowText } from '@/domain/birthday';
+import { useCustomerLinks } from '@/features/customers/use-customer-links';
 import { showError } from '@/features/products/actions';
 import { haptic } from '@/lib/haptics';
 import { formatLyd } from '@/lib/money';
@@ -62,8 +63,8 @@ export default function CustomerCareRoute() {
   useFocusEffect(refresh);
   useOnDataChanged(refresh);
 
-  const open = (c: Customer) =>
-    router.push({ pathname: '/[system]/more/customer/[id]', params: { system, id: String(c.id) } });
+  const { openCustomer } = useCustomerLinks(system);
+  const open = (c: Customer) => openCustomer(c.id);
   /** A tap: the customer's page, or a WhatsApp message when allowed. */
   const choose = (c: Customer, message: string) => {
     const link = phones && c.offers ? waLink(c.phone, message) : null;

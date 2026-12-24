@@ -21,6 +21,7 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
@@ -32,7 +33,7 @@ appId: com.salford.pos
 - tapOn:
     id: 'keyboard.toolbar.done'
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-gender-female'
 - tapOn:
@@ -44,15 +45,19 @@ appId: com.salford.pos
 # because scrolling down stops once an element is above the screen's middle + 20%. Scrolling back
 # up stops only once it is below the middle − 20% (y > 287 of 956), clear of the header.
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-details-heard-instagram'
-- scrollUntilVisible:
-    element:
-      id: 'checkout-details-birth-day'
-    direction: UP
-    centerElement: true
-    timeout: 30000
+- runFlow:
+    when:
+      true: ${DEVICE != 'iPad'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'checkout-details-birth-day'
+          direction: UP
+          centerElement: true
+          timeout: 30000
 - tapOn:
     id: 'checkout-details-birth-day'
 - inputText: '14'
@@ -67,14 +72,16 @@ appId: com.salford.pos
 - tapOn:
     id: 'checkout-details-heard-instagram'
 - runFlow:
-    file: subflows/scroll-to-field.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-details-ring'
+- tapOn:
+    id: 'checkout-details-ring'
 - inputText: '16'
 - tapOn:
     id: 'keyboard.toolbar.done'
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-details-offers'
 - tapOn:
@@ -82,8 +89,9 @@ appId: com.salford.pos
 - tapOn:
     id: 'checkout-details-offers'
 - takeScreenshot: ${DEVICE}-checkout-details
+- runFlow: subflows/checkout-customer-close.yaml
 - runFlow:
-    file: subflows/scroll-form.yaml
+    file: subflows/scroll-checkout.yaml
     env:
       ID: 'checkout-confirm'
 - tapOn:
@@ -110,6 +118,7 @@ appId: com.salford.pos
           id: 'cart-bar'
 - tapOn:
     id: 'cart-checkout'
+- runFlow: subflows/checkout-customer-open.yaml
 - tapOn:
     id: 'checkout-phone'
 - inputText: '0912345678'
@@ -131,7 +140,11 @@ appId: com.salford.pos
 - assertVisible: '.*مقاس الخاتم: 16.*'
 - assertVisible: '.*الميلاد: 14 مارس.*'
 - takeScreenshot: ${DEVICE}-customer-card
-- tapOn: 'رجوع'
+- runFlow:
+    when:
+      true: ${DEVICE != 'iPad'}
+    commands:
+      - tapOn: 'رجوع'
 # Her page: the facts and the owner's VIP choice.
 - runFlow:
     file: subflows/open-section.yaml

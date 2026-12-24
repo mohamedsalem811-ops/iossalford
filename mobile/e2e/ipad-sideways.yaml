@@ -34,6 +34,15 @@ onFlowComplete:
             id: 'cart-checkout'
           timeout: 30000
       - takeScreenshot: ${DEVICE}-sideways-sale-cart
+      - tapOn:
+          id: 'cart-checkout'
+      - extendedWaitUntil:
+          visible:
+            id: 'checkout-confirm'
+          timeout: 10000
+      - takeScreenshot: ${DEVICE}-sideways-sale-pay
+      - tapOn:
+          id: 'checkout-back'
       - runFlow:
           file: subflows/open-tab.yaml
           env:
@@ -45,8 +54,11 @@ onFlowComplete:
       - runFlow:
           file: subflows/open-tab.yaml
           env:
-            TAB: 'الإيصالات'
-      - takeScreenshot: ${DEVICE}-sideways-receipts
+            TAB: 'الزبائن'
+      - extendedWaitUntil:
+          visible: 'لا يوجد زبائن بعد'
+          timeout: 30000
+      - takeScreenshot: ${DEVICE}-sideways-customers
       - runFlow: subflows/management-menu.yaml
       - tapOn:
           id: 'manage-sales'

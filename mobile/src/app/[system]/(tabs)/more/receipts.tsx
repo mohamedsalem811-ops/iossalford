@@ -5,17 +5,13 @@ import { Alert } from 'react-native';
 import {
   countReceipts,
   deleteReceipt,
-  getReceipt,
   listReceipts,
   receiptMonths,
   templatesFor,
   type ReceiptQuery,
   type TemplateId,
 } from '@/domain/receipts';
-import { EmptyState, SplitView } from '@/components';
-import { BelowHeader } from '@/components/below-header';
 import { receiptDoc, templateName } from '@/features/receipts/model';
-import { ReceiptPane } from '@/features/receipts/receipt-pane';
 import { ReceiptsList } from '@/features/receipts/receipts-list';
 import { useLayout } from '@/hooks/use-layout';
 import { usePaged } from '@/hooks/use-paged';
@@ -29,9 +25,8 @@ import { typed } from '@/lib/typing';
 import { useCan } from '@/staff/use-can';
 
 /**
- * The receipts tab: every receipt, newest first. Search by number, customer or piece; filter by
- * month or design; open to edit or reprint; a new receipt made by hand. iPad: the chosen receipt
- * shows beside the list, as it prints, with its actions.
+ * Management → الإيصالات (M3; a tab before): every receipt, newest first. Search by number,
+ * customer or piece; filter by month or design; open to edit or reprint; a new receipt by hand.
  */
 export default function ReceiptsRoute() {
   const ctx = useCtx();
@@ -61,10 +56,8 @@ export default function ReceiptsRoute() {
   const newReceipt = manual ? () => open('new') : undefined;
   useShortcut('new', () => newReceipt?.());
   const fail = () => Alert.alert('تعذّر إنشاء ملف الإيصال', 'حاول مرة أخرى.');
-  // iPad: the receipt shown beside the list (read again with the list, so edits show at once).
+  // iPad: the receipt opens beside the menu as it prints, with its actions; iPhone: the studio.
   const { split } = useLayout();
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = selectedId === null ? undefined : getReceipt(ctx, selectedId);
   const months = facts.months;
   const filtered = !!(query.search || query.month || query.template);
 
@@ -125,90 +118,43 @@ export default function ReceiptsRoute() {
           </Stack.Toolbar.Button>
         ) : null}
       </Stack.Toolbar>
-      {split ? (
-        <BelowHeader>
-          <SplitView
-            list={
-              <ReceiptsList
-                receipts={data.shown}
-                total={facts.count}
-                onEndReached={shown.loadMore}
-                filtered={filtered}
-                onNew={newReceipt}
-                actions={{
-                  onOpen: (r) => (split ? setSelectedId(r.id) : open(r.id)),
-                  onPrint: (r) => printReceipt(receiptDoc(r)).catch(fail),
-                  onShare: (r) => shareReceipt(receiptDoc(r)).catch(fail),
-                  onDelete: (r) =>
-                    Alert.alert(
-                      `حذف الإيصال ${r.receiptNo}؟`,
-                      'لا يتأثر البيع ولا المخزون، ولا يُعطى رقمه لإيصال آخر.',
-                      [
-                        { text: 'إلغاء', style: 'cancel' },
-                        {
-                          text: 'حذف',
-                          style: 'destructive',
-                          onPress: () => {
-                            deleteReceipt(ctx, r.id);
-                            notifyDataChanged();
-                          },
-                        },
-                      ],
-                    ),
-                }}
-              />
-            }
-            detail={
-              selected ? (
-                <ReceiptPane
-                  receipt={selected}
-                  onEdit={() => open(selected.id)}
-                  onPrint={() => printReceipt(receiptDoc(selected)).catch(fail)}
-                  onShare={() => shareReceipt(receiptDoc(selected)).catch(fail)}
-                />
-              ) : (
-                <EmptyState
-                  icon="doc.text"
-                  title="اختر إيصالاً من القائمة"
-                  message="يظهر هنا كما سيُطبع، مع الطباعة والمشاركة والتعديل."
-                />
-              )
-            }
-          />
-        </BelowHeader>
-      ) : (
-        <ReceiptsList
-          receipts={data.shown}
-          total={facts.count}
-          onEndReached={shown.loadMore}
-          filtered={filtered}
-          onNew={newReceipt}
-          actions={{
-            onOpen: (r) => open(r.id),
-            onPrint: (r) => printReceipt(receiptDoc(r)).catch(fail),
-            onShare: (r) => shareReceipt(receiptDoc(r)).catch(fail),
-            onDelete: (r) =>
-              Alert.alert(
-                `حذف الإيصال ${r.receiptNo}؟`,
-                'لا يتأثر البيع ولا المخزون، ولا يُعطى رقمه لإيصال آخر.',
-                [
-                  { text: 'إلغاء', style: 'cancel' },
-                  {
-                    text: 'حذف',
-                    style: 'destructive',
-                    onPress: () => {
-                      deleteReceipt(ctx, r.id);
-                      notifyDataChanged();
-                    },
+      <ReceiptsList
+        receipts={data.shown}
+        total={facts.count}
+        onEndReached={shown.loadMore}
+        filtered={filtered}
+        onNew={newReceipt}
+        actions={{
+          onOpen: (r) =>
+            split
+              ? router.push({
+                  pathname: '/[system]/more/receipt-view/[id]',
+                  params: { system, id: String(r.id) },
+                })
+              : open(r.id),
+          onPrint: (r) => printReceipt(receiptDoc(r)).catch(fail),
+          onShare: (r) => shareReceipt(receiptDoc(r)).catch(fail),
+          onDelete: (r) =>
+            Alert.alert(
+              `حذف الإيصال ${r.receiptNo}؟`,
+              'لا يتأثر البيع ولا المخزون، ولا يُعطى رقمه لإيصال آخر.',
+              [
+                { text: 'إلغاء', style: 'cancel' },
+                {
+                  text: 'حذف',
+                  style: 'destructive',
+                  onPress: () => {
+                    deleteReceipt(ctx, r.id);
+                    notifyDataChanged();
                   },
-                ],
-              ),
-          }}
-        />
-      )}
+                },
+              ],
+            ),
+        }}
+      />
     </>
   );
 }
 
 /** If this screen hits an unexpected error: a retry screen, and the error goes to the log. */
-export const ErrorBoundary = errorBoundary('receipts');
+export const ErrorBoundary = errorBoundary('more/receipts');
