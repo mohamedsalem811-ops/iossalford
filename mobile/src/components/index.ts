@@ -3,6 +3,7 @@ export { Appear } from './appear';
 export type { ButtonSize, ButtonVariant } from './button';
 export { Card, HeroCard } from './card';
 export { Badge, ChipRow, FilterChip, Stat } from './chips';
+export { DraftNotice } from './draft-notice';
 export { NumberField, TextField } from './fields';
 export { Page } from './page';
 export { FormHeader } from './form-header';

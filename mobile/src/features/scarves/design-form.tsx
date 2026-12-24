@@ -5,6 +5,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   Button,
   Card,
+  DraftNotice,
   ChipRow,
   FilterChip,
   FormHeader,
@@ -23,6 +24,7 @@ import { releasePhoto } from '@/features/products/actions';
 import { BrandField } from '@/features/products/brand-field';
 import { PhotoPicker } from '@/features/products/photo-picker';
 import { notifyDataChanged } from '@/state/data-events';
+import { useDraftForm } from '@/state/drafts';
 import { useReadable } from '@/hooks/use-readable';
 import { spacing, useTheme } from '@/theme';
 
@@ -64,7 +66,12 @@ export function DesignFormView({
     if (!design) form.sizes = [sizeRow('90×90')];
     return { design, form };
   });
-  const [form, setForm] = useState<DesignForm>(initial.form);
+  const { form, setForm, restored, startOver } = useDraftForm<DesignForm>(
+    ctx.system,
+    designId ? null : 'design',
+    () => initial.form,
+    (f) => ({ ...f, imageFile: null }),
+  );
   const [brands] = useState(() => listBrands(ctx).map((b) => b.name));
   const picked = useRef(new Set<string>());
 
@@ -129,6 +136,7 @@ export function DesignFormView({
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled">
+        {restored ? <DraftNotice note="الصور تُضاف من جديد." onClear={startOver} /> : null}
         <Card>
           <PhotoPicker
             ctx={ctx}

@@ -5,6 +5,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   Button,
   Card,
+  DraftNotice,
   FilterChip,
   FormHeader,
   KEYBOARD_GAP,
@@ -35,6 +36,7 @@ import { formatLyd } from '@/lib/money';
 import { useSaveOnce } from '@/hooks/use-save-once';
 import { useCan } from '@/staff/use-can';
 import { notifyDataChanged } from '@/state/data-events';
+import { useDraftForm } from '@/state/drafts';
 import { radius, spacing, useTheme } from '@/theme';
 
 import {
@@ -75,15 +77,19 @@ export function RepairFormView({
   const [picked, setPicked] = useState<Customer | null>(() =>
     customerId ? (getCustomer(ctx, customerId) ?? null) : null,
   );
-  const [form, setForm] = useState<RepairForm>(() => {
-    const ready = new Date(ctx.now());
-    ready.setDate(ready.getDate() + 3);
-    return {
-      ...emptyRepairForm(dayKey(ready)),
-      name: picked?.name ?? '',
-      phone: phones ? (picked?.phone ?? '') : '',
-    };
-  });
+  const { form, setForm, restored, startOver } = useDraftForm<RepairForm>(
+    ctx.system,
+    `repair-${customerId ?? ''}`,
+    () => {
+      const ready = new Date(ctx.now());
+      ready.setDate(ready.getDate() + 3);
+      return {
+        ...emptyRepairForm(dayKey(ready)),
+        name: picked?.name ?? '',
+        phone: phones ? (picked?.phone ?? '') : '',
+      };
+    },
+  );
   const set = <K extends keyof RepairForm>(k: K, v: RepairForm[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
@@ -159,6 +165,7 @@ export function RepairFormView({
         contentContainerStyle={{ padding: spacing.md, paddingBottom: bottomSpace, gap: spacing.md }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled">
+        {restored ? <DraftNotice note="الصور تُضاف من جديد." onClear={startOver} /> : null}
         <Card>
           <Text variant="subhead" tone="secondary">
             الزبون

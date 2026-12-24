@@ -1167,6 +1167,19 @@ After phase L was merged, the whole app was checked again: every test, the speed
   - **Done 2026-11-26** (owner): the old app is deleted, after a fresh backup was copied off. **Phase 10 is done.** Phase 11 waits for the Apple Developer account.
 - **10.5** **Done by the owner (2026-11-16):** the old SwiftUI app was removed from the repository (its folders, `codemagic.yaml`, `README_AR.md` and its build workflow); its code stays in the history, and only the Expo app is built now.
 
+### Phase M: Faster daily work, iPad first
+
+Asked for by the owner on 2026-12-24 after a study of the whole app. The shop sells mainly on the iPad, so device sync stays out and each screen is designed for the iPad first.
+
+- **M1 Small fixes** (built 2026-12-24, on the branch; no database or native change, so it can go as an instant update with the owner's OK):
+  - **M1.1 Search:** every search finds a word however it is written (أ إ آ ا, ة ه, ى ي, tashkeel) and in any order (`src/lib/search.ts`). Customer suggestions prefer the words as typed. A phone typed in small groups still finds nobody for someone who may not see the numbers.
+  - **M1.2 Exchange:** the return form asks «إرجاع المبلغ» or «استبدال بقطعة أخرى» first; the new piece is picked in the form, and the open cart is used only when its button is pressed. The difference shows beside the new piece and counts a smaller refund typed by the owner.
+  - **M1.3 Reading order and switching:** a line with Arabic in it is always read from the right, even when it starts with a code or brand; + and − are on the same sides in the cart and the product form; «التبديل إلى …» opens the other system's PIN at once and locks the one left.
+  - **M1.4 Half-filled forms:** a new piece, design, order, repair, customer or a checkout open when the app locks is given back when the same person opens it again, for 12 hours (`src/state/drafts.ts`). Not kept: edits (an old stock or price could overwrite a newer one), photos, and a form closed by hand. A checkout comes back only for the same cart.
+- **M2 iPad checkout in the cart panel:** design for the owner to approve first.
+- **M3 Home, tabs and the customer page:** design for the owner to approve first.
+- **M4 Split payment, receiving stock, barcodes:** needs a database change, so a new `.ipa`.
+
 ### Phase 11: Apple Developer account and the App Store
 
 Once the build (Phases 0 to 10) is finished, the owner gets the Apple Developer account ($99 a year) and the project ends by putting the app on the App Store (owner's decision, 2026-11-11). This replaces the old "Later" list; its step numbers are kept in brackets. All **NEW**:

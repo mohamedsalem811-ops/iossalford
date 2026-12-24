@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   Button,
   Card,
+  DraftNotice,
   EmptyState,
   FilterChip,
   FormHeader,
@@ -33,6 +34,7 @@ import {
   needsApproval,
   percentOff,
   updatePrices,
+  type CartLine,
 } from '@/domain/cart';
 import { getSet, setForCart } from '@/domain/sets';
 import { getPolicies } from '@/domain/policies';
@@ -77,6 +79,7 @@ import { formatDayKey } from '@/lib/dates';
 import { formatLyd, formatRate, formatUsd } from '@/lib/money';
 import { putCart, useCart } from '@/state/cart';
 import { notifyDataChanged } from '@/state/data-events';
+import { readDraft, useKeepDraft } from '@/state/drafts';
 import { spacing, useTheme } from '@/theme';
 
 import {
@@ -100,6 +103,26 @@ import { useSaveOnce } from '@/hooks/use-save-once';
 import { haptic } from '@/lib/haptics';
 
 const GENDERS: Gender[] = ['female', 'male'];
+
+/** What is kept of a checkout when the app locks, with the cart it belongs to. */
+type CheckoutDraft = {
+  cart: string;
+  form: CheckoutForm;
+  pickedId?: number;
+  gift: GiftForm;
+  gender: Gender | null;
+  details: DetailsForm;
+  customerNotes: string;
+};
+const cartKeys = (cart: CartLine[]) => cart.map((l) => l.key).join(' ');
+const emptyDraft = (): CheckoutDraft => ({
+  cart: '',
+  form: emptyCheckoutForm(),
+  gift: emptyGiftForm,
+  gender: null,
+  details: emptyDetailsForm(),
+  customerNotes: '',
+});
 
 /**
  * Checkout: how the customer pays, who the customer is (found by phone first, then name, or
@@ -130,6 +153,12 @@ export function CheckoutView({
   const setLines = (lines: typeof cart) => (own ? setOwn(lines) : putCart(ctx.system, lines));
   const deposit = order?.paid ?? 0;
   const fullPhoneAtStart = useCan('customers.phones');
+  // What was typed for this same cart when the app locked (M1); a delivery starts from its order.
+  const [draft] = useState(() => {
+    const d = readDraft<CheckoutDraft>(ctx.system, order ? null : 'checkout');
+    return d?.cart === cartKeys(cart) ? d : null;
+  });
+  const [restored, setRestored] = useState(draft !== null);
   const [form, setForm] = useState<CheckoutForm>(() =>
     order
       ? {
@@ -137,7 +166,7 @@ export function CheckoutView({
           name: order.customerName,
           phone: fullPhoneAtStart ? (order.customerPhone ?? '') : '',
         }
-      : emptyCheckoutForm(),
+      : (draft?.form ?? emptyCheckoutForm()),
   );
   const [busy, setBusy] = useState(false);
   const asking = useRef(false);
@@ -165,9 +194,10 @@ export function CheckoutView({
   const set = <K extends keyof CheckoutForm>(k: K, v: CheckoutForm[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  const [picked, setPicked] = useState<Customer | null>(() =>
-    order ? (getCustomer(ctx, order.customerId) ?? null) : null,
-  );
+  const [picked, setPicked] = useState<Customer | null>(() => {
+    const id = order?.customerId ?? draft?.pickedId;
+    return id ? (getCustomer(ctx, id) ?? null) : null;
+  });
   const [pointsText, setPointsText] = useState('');
   const [useReward, setUseReward] = useState(false);
   const [useBirthday, setUseBirthday] = useState(false);
@@ -175,11 +205,36 @@ export function CheckoutView({
   const [friendChosen, setFriendChosen] = useState(false);
   const [offerChosen, setOfferChosen] = useState(false);
   const [referrer, setReferrer] = useState<Customer | null>(null);
-  const [giftForm, setGiftForm] = useState<GiftForm>(emptyGiftForm);
-  const [gender, setGender] = useState<Gender | null>(null);
+  const [giftForm, setGiftForm] = useState<GiftForm>(draft?.gift ?? emptyGiftForm);
+  const [gender, setGender] = useState<Gender | null>(draft?.gender ?? null);
   const [showDetails, setShowDetails] = useState(false);
-  const [details, setDetails] = useState<DetailsForm>(emptyDetailsForm);
-  const [customerNotes, setCustomerNotes] = useState('');
+  const [details, setDetails] = useState<DetailsForm>(() => draft?.details ?? emptyDetailsForm());
+  const [customerNotes, setCustomerNotes] = useState(draft?.customerNotes ?? '');
+  useKeepDraft<CheckoutDraft>(
+    ctx.system,
+    order ? null : 'checkout',
+    {
+      cart: cartKeys(cart),
+      form,
+      pickedId: picked?.id,
+      gift: giftForm,
+      gender,
+      details,
+      customerNotes,
+    },
+    { ...emptyDraft(), cart: cartKeys(cart) },
+  );
+  const startOver = () => {
+    const d = emptyDraft();
+    setForm(d.form);
+    setPicked(null);
+    setReferrer(null);
+    setGiftForm(d.gift);
+    setGender(d.gender);
+    setDetails(d.details);
+    setCustomerNotes(d.customerNotes);
+    setRestored(false);
+  };
   const known = form.phone ? customerByPhone(ctx, form.phone) : undefined;
   const fullPhone = useCan('customers.phones');
   const suggestions = form.name && !known ? customerSuggestions(ctx, form.name, 4, fullPhone) : [];
@@ -561,6 +616,9 @@ export function CheckoutView({
         contentContainerStyle={{ padding: spacing.md, gap: spacing.md }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled">
+        {restored ? (
+          <DraftNotice note="المكافآت والنقاط تُختار من جديد." onClear={startOver} />
+        ) : null}
         <Card>
           <Text variant="subhead" tone="secondary">
             طريقة الدفع

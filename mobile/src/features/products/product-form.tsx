@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   Button,
   Card,
+  DraftNotice,
   ChipRow,
   FormHeader,
   Icon,
@@ -24,6 +25,7 @@ import { getRate } from '@/domain/settings';
 import { parseInteger } from '@/lib/digits';
 import { formatLyd, formatRate } from '@/lib/money';
 import { notifyDataChanged } from '@/state/data-events';
+import { useDraftForm } from '@/state/drafts';
 import { useReadable } from '@/hooks/use-readable';
 import { spacing, touchTarget, useTheme } from '@/theme';
 
@@ -69,7 +71,12 @@ export function ProductFormView({
     const p = productId ? getProduct(ctx, productId) : undefined;
     return { product: p, form: p ? formFromProduct(p) : emptyForm(ctx.system) };
   });
-  const [form, setForm] = useState<ProductForm>(initial.form);
+  const { form, setForm, restored, startOver } = useDraftForm<ProductForm>(
+    ctx.system,
+    productId ? null : 'product',
+    () => initial.form,
+    (f) => ({ ...f, imageFile: null }),
+  );
   const [tried, setTried] = useState(false);
   const [brands] = useState(() => listBrands(ctx).map((b) => b.name));
   const [rate] = useState(() => getRate(ctx));
@@ -154,6 +161,7 @@ export function ProductFormView({
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled">
+        {restored ? <DraftNotice note="الصور تُضاف من جديد." onClear={startOver} /> : null}
         <Card>
           <PhotoPicker
             ctx={ctx}

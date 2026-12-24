@@ -5,6 +5,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   Button,
   Card,
+  DraftNotice,
   FilterChip,
   FormHeader,
   KEYBOARD_GAP,
@@ -43,6 +44,7 @@ import { useSaveOnce } from '@/hooks/use-save-once';
 import { askOwner } from '@/staff/approvals';
 import { useActor, useCan } from '@/staff/use-can';
 import { notifyDataChanged } from '@/state/data-events';
+import { useDraftForm } from '@/state/drafts';
 import { spacing, useTheme } from '@/theme';
 
 import { depositHint, emptyOrderForm, formPrice, orderFormProblem, type OrderForm } from './model';
@@ -76,12 +78,16 @@ export function OrderFormView({
   const [picked, setPicked] = useState<Customer | null>(() =>
     customerId ? (getCustomer(ctx, customerId) ?? null) : null,
   );
-  const [form, setForm] = useState<OrderForm>(() => ({
-    ...emptyOrderForm(kind),
-    productId: productId ?? null,
-    name: picked?.name ?? '',
-    phone: phones ? (picked?.phone ?? '') : '',
-  }));
+  const { form, setForm, restored, startOver } = useDraftForm<OrderForm>(
+    ctx.system,
+    `order-${kind}-${customerId ?? ''}-${productId ?? ''}`,
+    () => ({
+      ...emptyOrderForm(kind),
+      productId: productId ?? null,
+      name: picked?.name ?? '',
+      phone: phones ? (picked?.phone ?? '') : '',
+    }),
+  );
   const [search, setSearch] = useState('');
   const set = <K extends keyof OrderForm>(k: K, v: OrderForm[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -184,6 +190,7 @@ export function OrderFormView({
         contentContainerStyle={{ padding: spacing.md, paddingBottom: bottomSpace, gap: spacing.md }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled">
+        {restored ? <DraftNotice note="الصور تُضاف من جديد." onClear={startOver} /> : null}
         <Segmented<'order' | 'hold'>
           options={[
             { value: 'order', label: 'طلب من المورد' },

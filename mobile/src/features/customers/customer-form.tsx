@@ -5,6 +5,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import {
   Button,
   Card,
+  DraftNotice,
   FormHeader,
   KEYBOARD_GAP,
   NumberField,
@@ -19,6 +20,7 @@ import { releasePhoto, showError } from '@/features/products/actions';
 import { PhotoPicker } from '@/features/products/photo-picker';
 import { useCan } from '@/staff/use-can';
 import { notifyDataChanged } from '@/state/data-events';
+import { useDraftForm } from '@/state/drafts';
 import { spacing, useTheme } from '@/theme';
 
 import { DetailsFields } from './details-fields';
@@ -43,7 +45,12 @@ export function CustomerFormView({
   const [initial] = useState(() =>
     customerFormFrom(customerId ? getCustomer(ctx, customerId) : undefined),
   );
-  const [form, setForm] = useState<CustomerForm>(initial);
+  const { form, setForm, restored, startOver } = useDraftForm<CustomerForm>(
+    ctx.system,
+    customerId ? null : 'customer',
+    () => initial,
+    (f) => ({ ...f, imageFile: null }),
+  );
   const picked = useRef(new Set<string>());
   // Photos picked here but not saved are removed when the form closes, however it is closed.
   useEffect(() => {
@@ -87,6 +94,7 @@ export function CustomerFormView({
         contentContainerStyle={{ padding: spacing.md, paddingBottom: bottomSpace, gap: spacing.md }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled">
+        {restored ? <DraftNotice note="الصور تُضاف من جديد." onClear={startOver} /> : null}
         <Card>
           <PhotoPicker
             ctx={ctx}

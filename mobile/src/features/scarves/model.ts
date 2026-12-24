@@ -121,7 +121,8 @@ export type DesignForm = {
 };
 
 let nextKey = 0;
-const key = () => `row-${(nextKey += 1)}`;
+/** Never repeated: rows kept while the app was closed (a draft) meet new ones. */
+const key = () => `row-${Date.now().toString(36)}-${(nextKey += 1)}`;
 
 export function sizeRow(size = ''): SizeRow {
   return { key: key(), size, cost: '', price: '', stock: '1' };
