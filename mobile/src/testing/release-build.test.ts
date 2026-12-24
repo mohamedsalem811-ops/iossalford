@@ -13,9 +13,9 @@ const app = JSON.parse(readFileSync('app.json', 'utf8')) as {
   expo: { version: string; ios: { buildNumber: string } };
 };
 
-it('is version 1.0.0, build 3', () => {
+it('is version 1.0.0, build 4', () => {
   expect(app.expo.version).toBe('1.0.0');
-  expect(app.expo.ios.buildNumber).toBe('3');
+  expect(app.expo.ios.buildNumber).toBe('4');
 });
 
 it('builds the .ipa without the test-only screens', () => {

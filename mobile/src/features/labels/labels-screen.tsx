@@ -22,7 +22,6 @@ import { canBarcode } from '@/lib/code128';
 import { haptic } from '@/lib/haptics';
 import { formatLyd } from '@/lib/money';
 import { useScanner } from '@/lib/scanner';
-import { useScanUndo } from '@/lib/use-scan-undo';
 import { cardFontCss } from '@/receipts/fonts';
 import { useOnDataChanged } from '@/state/data-events';
 import { radius, spacing, useTheme } from '@/theme';
@@ -87,11 +86,7 @@ export function LabelsScreen({ ctx, start }: { ctx: Ctx; start: LabelCount[] }) 
     setNote(null);
     Alert.alert('باركود غير معروف', 'اربطه بقطعته من صفحة استلام البضاعة.');
   };
-  const { type, undo } = useScanUndo(counts, setCounts);
-  useScanner(({ code, lasted }) => {
-    undo(lasted);
-    scan(code);
-  });
+  useScanner(({ code }) => scan(code));
 
   const shown = counts.filter((c) => pieces.has(c.id));
   const total = labelTotal(shown);
@@ -169,7 +164,7 @@ export function LabelsScreen({ ctx, start }: { ctx: Ctx; start: LabelCount[] }) 
                   <CountField
                     value={c.count}
                     onChange={(count) =>
-                      type((list) => list.map((x) => (x.id === c.id ? { ...x, count } : x)))
+                      setCounts((list) => list.map((x) => (x.id === c.id ? { ...x, count } : x)))
                     }
                     label={`ملصقات ${p.name}`}
                     testID={`label-count-${c.id}`}
@@ -255,7 +250,7 @@ export function LabelsScreen({ ctx, start }: { ctx: Ctx; start: LabelCount[] }) 
   const scroll = (
     <KeyboardAwareScrollView
       bottomOffset={KEYBOARD_GAP}
-      style={{ ...(split ? { width: 420 } : { flex: 1 }), backgroundColor: colors.background }}
+      style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{
         padding: spacing.md,
         paddingTop: spacing.sm,
@@ -270,12 +265,13 @@ export function LabelsScreen({ ctx, start }: { ctx: Ctx; start: LabelCount[] }) 
   if (!split) return scroll;
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
-      {scroll}
+      <View style={{ width: 400 }}>{scroll}</View>
       <View
         style={{
           flex: 1,
           alignItems: 'center',
           justifyContent: 'center',
+          paddingTop: spacing.sm,
           paddingEnd: spacing.md,
           paddingBottom: Math.max(insets.bottom, spacing.md),
         }}>

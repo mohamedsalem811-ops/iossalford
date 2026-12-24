@@ -5,7 +5,7 @@ import { Icon, Text } from '@/components';
 import { displayName, type Product } from '@/domain/products';
 import type { Ctx } from '@/domain/context';
 import { haptic } from '@/lib/haptics';
-import { typed } from '@/lib/typing';
+import { typedInto } from '@/lib/typing';
 import { fonts, radius, spacing, touchTarget, useTheme } from '@/theme';
 
 import { findPieces } from './model';
@@ -49,7 +49,7 @@ export function PieceSearch({
         <Icon name="magnifyingglass" size={18} color={colors.textSecondary} />
         <TextInput
           value={search}
-          onChangeText={typed(onSearch)}
+          onChangeText={typedInto(search, onSearch)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder={placeholder}
@@ -60,6 +60,7 @@ export function PieceSearch({
           testID="piece-search"
           style={{
             flex: 1,
+            minWidth: 0,
             minHeight: 48,
             color: colors.text,
             fontFamily: fonts.regular,

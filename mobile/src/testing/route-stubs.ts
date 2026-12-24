@@ -43,6 +43,8 @@ const NAMES = [
   '(tabs)/more/repairs',
   '(tabs)/more/profits',
   '(tabs)/products/slow',
+  '(tabs)/products/receive',
+  '(tabs)/products/labels',
   '(tabs)/more/notifications',
   '(tabs)/more/repair/[id]',
   'repair-form',

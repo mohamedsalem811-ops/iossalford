@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import KeyCommands from '../../modules/key-commands/src/KeyCommandsModule';
 
 import { SCAN_END_MS, scanReader, type Scan } from './scan-keys';
-import { noteTyping } from './typing';
+import { noteTyping, undoTyping } from './typing';
 
 type OnScan = (scan: Scan) => void;
 
@@ -14,6 +14,7 @@ let screens: OnScan[] = [];
 /** Gives a scan to the screen in front (the scanner's keys end here; tests start here). */
 export function runScan(scan: Scan) {
   noteTyping();
+  undoTyping(scan.lasted);
   screens[screens.length - 1]?.(scan);
 }
 

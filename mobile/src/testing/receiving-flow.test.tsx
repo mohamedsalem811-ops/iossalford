@@ -78,7 +78,7 @@ jest.mock('@expo/ui/community/segmented-control', () => ({
 }));
 jest.mock('@/hooks/use-layout', () => ({
   ...jest.requireActual('@/hooks/use-layout'),
-  useLayout: () => ({ split: true, cartBeside: true }),
+  useLayout: () => ({ split: true, cartBeside: true, layoutClass: 'wide' }),
 }));
 jest.mock('@/state/lock', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories cannot use imports
@@ -122,7 +122,11 @@ const FACTORY = '5700302834512';
 const tap = async (id: string) => fireEvent.press(await screen.findByTestId(id));
 const type = async (id: string, text: string) =>
   fireEvent.changeText(await screen.findByTestId(id), text);
-const scan = (code: string, lasted = 60) => act(async () => runScan({ code, lasted }));
+/** A scan; a moment passes before the hands are back on the keys. */
+const scan = async (code: string, lasted = 60) => {
+  await act(async () => runScan({ code, lasted }));
+  await act(async () => jest.advanceTimersByTime(300));
+};
 const routes = {
   ...routeStubs,
   _layout: RootLayout,
@@ -243,6 +247,22 @@ it('keeps the delivery when the page is left, and shows employees nothing of it'
   setActor({ kind: 'employee', id: 'e1', name: 'سارة' });
   await open('/jewelry/products/receive');
   expect(screen.queryByTestId('receive-save')).toBeNull();
+});
+
+it('adds a piece scanned during checkout, and keeps its code out of the note being written', async () => {
+  await open('/jewelry/sale');
+  await scan(getProduct(ctx, ring)!.sku);
+  await tap('cart-checkout');
+  await tap('checkout-more');
+  await type('checkout-note', 'هدية');
+  await act(async () => jest.advanceTimersByTime(300));
+  await type('checkout-note', 'هديةNCK-0001');
+  await scan(getProduct(ctx, chain)!.sku);
+  // As a tapped piece does, it shows the cart again; the checkout is kept.
+  await tap('cart-checkout');
+  await tap('checkout-more');
+  expect(await screen.findByTestId('checkout-note')).toHaveProp('value', 'هدية');
+  expect(getCart('jewelry')).toHaveLength(2);
 });
 
 it('sells by scan, and says when a barcode is nobody’s', async () => {

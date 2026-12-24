@@ -196,6 +196,18 @@ If anything is wrong, write the step number and what you saw (a screenshot helps
 | 17.5 | بيع: tap a piece, «الدفع», choose the cash received, add a customer, confirm.      | It all happens in the panel; the change is right; the sold receipt prints and shares; tapping a piece starts the next sale.                   | ☐    |
 | 17.6 | الزبائن: open a customer, then one of their sales, then go back twice.             | You stay in the الزبائن tab and end on the list.                                                                                              | ☐    |
 
+## 17b. Split payment, receiving, scanning, labels (build 4, owner)
+
+| #     | Step                                                                                             | What should happen                                                                                                        | iPad |
+| ----- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 17.7  | بيع → «الدفع» → split the payment: part كاش, the rest بطاقة. Then one with a part آجل.           | The parts must add up; آجل asks for a customer, and only that part is in the debts; the drawer counts the cash part only. | ☐    |
+| 17.8  | Return a piece of that sale.                                                                     | The money comes off the آجل part first, then goes back the ways it was paid.                                              | ☐    |
+| 17.9  | المنتجات → the box → «استلام بضاعة»: two pieces, quantities, a new cost, the supplier, then add. | The stock and the cost of both pieces change at once.                                                                     | ☐    |
+| 17.10 | There, scan a factory barcode, link it to a piece, then scan it in بيع.                          | It asks once; after that the scan puts the piece in the cart.                                                             | ☐    |
+| 17.11 | بيع → «مسح»: show the camera a barcode. Then the same with a Bluetooth scanner, camera closed.   | Each scan adds the piece; with the scanner no code stays written in a box, also with an Arabic keyboard.                  | ☐    |
+| 17.12 | «طباعة الملصقات»: print one A4 sheet at 100% size, one side, and scan a label.                   | Each label sits on its sticker and the scan finds the piece.                                                              | ☐    |
+| 17.13 | Restore a backup.                                                                                | The original invoices and the repair services are there after it.                                                         | ☐    |
+
 ## 18. Arabic, large text, VoiceOver
 
 | #    | Step                                                  | What should happen                                                                   | iPhone | iPad |

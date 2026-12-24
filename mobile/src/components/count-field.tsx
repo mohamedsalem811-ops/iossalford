@@ -2,7 +2,7 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { haptic } from '@/lib/haptics';
 import { parseInteger, sanitize } from '@/lib/digits';
-import { typed } from '@/lib/typing';
+import { typedInto } from '@/lib/typing';
 import { fonts, radius, spacing, useTheme } from '@/theme';
 
 import { Icon } from './icon';
@@ -54,7 +54,7 @@ export function CountField({
       {button(1, 'plus', 'زيادة')}
       <TextInput
         value={String(value)}
-        onChangeText={typed((t: string) =>
+        onChangeText={typedInto(String(value), (t: string) =>
           onChange(Math.min(MAX, parseInteger(sanitize(t, 'integer')) ?? 0)),
         )}
         keyboardType="number-pad"

@@ -38,7 +38,6 @@ import { useSaveOnce } from '@/hooks/use-save-once';
 import { haptic } from '@/lib/haptics';
 import { deletePhotoFile } from '@/lib/photos';
 import { useScanner } from '@/lib/scanner';
-import { useScanUndo } from '@/lib/use-scan-undo';
 import { notifyDataChanged, useOnDataChanged } from '@/state/data-events';
 import { useKeepDraft } from '@/state/drafts';
 import { keepDelivery, onNewPieces, openDelivery } from '@/state/receiving';
@@ -67,7 +66,8 @@ type Done = { count: number; total: string; labels: string };
  */
 export function ReceiveScreen({ ctx }: { ctx: Ctx }) {
   const { colors } = useTheme();
-  const { split } = useLayout();
+  // Upright, the table needs the whole width: the panel goes under it.
+  const beside = useLayout().layoutClass === 'wide';
   const insets = useSafeAreaInsets();
   const once = useSaveOnce();
   const [version, refresh] = useReducer((n: number) => n + 1, 0);
@@ -100,8 +100,6 @@ export function ReceiveScreen({ ctx }: { ctx: Ctx }) {
     [ctx.system],
   );
 
-  const { type, undo } = useScanUndo(form, setForm);
-
   const join = (p: Product) => {
     setForm((f) => addPiece(f, p, rate));
     setNote(`أُضيفت: ${displayName(ctx, p)}`);
@@ -129,10 +127,7 @@ export function ReceiveScreen({ ctx }: { ctx: Ctx }) {
       setUnknown(cleanBarcode(raw));
     }
   };
-  useScanner(({ code, lasted }) => {
-    undo(lasted);
-    scan(code);
-  });
+  useScanner(({ code }) => scan(code));
 
   const link = (p: Product) => {
     const run = () => {
@@ -288,7 +283,7 @@ export function ReceiveScreen({ ctx }: { ctx: Ctx }) {
         form={form}
         pieces={pieces}
         rate={rate}
-        onRow={(id, patch) => type((f) => setRow(f, id, patch))}
+        onRow={(id, patch) => setForm((f) => setRow(f, id, patch))}
         onRemove={(id) =>
           setForm((f) => ({ ...f, rows: f.rows.filter((r) => r.productId !== id) }))
         }
@@ -312,7 +307,7 @@ export function ReceiveScreen({ ctx }: { ctx: Ctx }) {
         <TextField
           label="المورد"
           value={form.supplier}
-          onChangeText={(supplier) => type((f) => ({ ...f, supplier }))}
+          onChangeText={(supplier) => setForm((f) => ({ ...f, supplier }))}
           maxLength={60}
           testID="receive-supplier"
         />
@@ -332,7 +327,7 @@ export function ReceiveScreen({ ctx }: { ctx: Ctx }) {
       <TextField
         label="رقم الفاتورة (اختياري)"
         value={form.invoiceNo}
-        onChangeText={(invoiceNo) => type((f) => ({ ...f, invoiceNo }))}
+        onChangeText={(invoiceNo) => setForm((f) => ({ ...f, invoiceNo }))}
         maxLength={40}
         autoCorrect={false}
         testID="receive-number"
@@ -417,7 +412,7 @@ export function ReceiveScreen({ ctx }: { ctx: Ctx }) {
     </>
   );
 
-  if (!split)
+  if (!beside)
     return (
       <KeyboardAwareScrollView
         bottomOffset={KEYBOARD_GAP}

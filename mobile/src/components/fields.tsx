@@ -1,6 +1,6 @@
 import { TextInput, View, type TextInputProps } from 'react-native';
 
-import { typed } from '@/lib/typing';
+import { typedInto } from '@/lib/typing';
 
 import { sanitize, type NumberKind } from '@/lib/digits';
 import { fonts, radius, spacing, useTheme } from '@/theme';
@@ -86,7 +86,7 @@ export function TextField({
         testID={testID}
         accessibilityLabel={label}
         value={value}
-        onChangeText={typed(onChangeText)}
+        onChangeText={typedInto(value, onChangeText)}
         placeholder={placeholder}
         placeholderTextColor={colors.textSecondary}
         style={style}
@@ -122,7 +122,7 @@ export function NumberField({
           testID={testID}
           accessibilityLabel={label}
           value={value}
-          onChangeText={typed((t: string) => onChangeText(sanitize(t, kind)))}
+          onChangeText={typedInto(value, (t: string) => onChangeText(sanitize(t, kind)))}
           placeholder={placeholder}
           placeholderTextColor={colors.textSecondary}
           keyboardType={

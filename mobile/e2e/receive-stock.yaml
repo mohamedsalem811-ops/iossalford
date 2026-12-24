@@ -1,0 +1,53 @@
+# Phase M4. Products → استلام بضاعة (the owner): a piece found by its code, how many came and what
+# they cost, added to stock at once, then its labels. (No scanner or camera on the simulator, and
+# the print window is Apple's: both are on the owner's list.)
+appId: com.salford.pos
+---
+- runFlow: subflows/open-jewelry.yaml
+- runFlow: subflows/add-ring.yaml
+- openLink: salfordpos://jewelry/products/receive
+- extendedWaitUntil:
+    visible:
+      id: 'piece-search'
+    timeout: 30000
+- tapOn:
+    id: 'piece-search'
+- inputText: 'Zircon'
+- tapOn:
+    id: 'piece-found-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'receive-row-.*'
+    timeout: 15000
+- runFlow:
+    when:
+      visible:
+        id: 'keyboard.toolbar.done'
+    commands:
+      - tapOn:
+          id: 'keyboard.toolbar.done'
+- tapOn:
+    id: 'receive-count-.*-plus'
+- assertVisible: '.*المخزون 3 ← 5.*'
+- takeScreenshot: ${DEVICE}-receive
+- scrollUntilVisible:
+    element:
+      id: 'receive-save'
+    timeout: 20000
+- tapOn:
+    id: 'receive-save'
+- extendedWaitUntil:
+    visible:
+      id: 'receive-done'
+    timeout: 15000
+- takeScreenshot: ${DEVICE}-receive-done
+- tapOn:
+    id: 'receive-labels'
+- extendedWaitUntil:
+    visible:
+      id: 'label-count-.*'
+    timeout: 30000
+- takeScreenshot: ${DEVICE}-labels
+- tapOn: 'طابعة ملصقات'
+- takeScreenshot: ${DEVICE}-labels-roll
