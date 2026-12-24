@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import GameController
 import UIKit
 
 /// Keyboard shortcuts on iPad with a hardware keyboard (⌘F search, ⌘N new piece). Holding ⌘ shows
@@ -6,10 +7,13 @@ import UIKit
 /// does on the screen that is open.
 public class KeyCommandsModule: Module {
   private var observer: NSObjectProtocol?
+  private var keyboardObserver: NSObjectProtocol?
+  /// Only while a screen that scans is open: no other typing leaves the native side.
+  private var watching = false
 
   public func definition() -> ModuleDefinition {
     Name("KeyCommands")
-    Events("onKeyCommand")
+    Events("onKeyCommand", "onKey")
 
     OnCreate {
       self.observer = NotificationCenter.default.addObserver(
@@ -17,15 +21,38 @@ public class KeyCommandsModule: Module {
       ) { [weak self] note in
         if let id = note.object as? String { self?.sendEvent("onKeyCommand", ["id": id]) }
       }
+      self.keyboardObserver = NotificationCenter.default.addObserver(
+        forName: .GCKeyboardDidConnect, object: nil, queue: .main
+      ) { [weak self] _ in self?.listen() }
     }
 
     OnDestroy {
       if let observer = self.observer { NotificationCenter.default.removeObserver(observer) }
+      if let observer = self.keyboardObserver { NotificationCenter.default.removeObserver(observer) }
+      GCKeyboard.coalesced?.keyboardInput?.keyChangedHandler = nil
     }
 
     /// Replaces the shortcuts: [{ id, input, title }], each with ⌘.
     Function("setCommands") { (commands: [[String: String]]) in
       DispatchQueue.main.async { SalfordKeyCommands.install(commands) }
+    }
+
+    /// Barcode scanners type like a keyboard (M4). Each key pressed is sent as its place on the
+    /// keyboard, so a scan reads the same whatever language the iPad's keyboard is set to.
+    Function("watchKeys") { (on: Bool) in
+      DispatchQueue.main.async {
+        self.watching = on
+        if on { self.listen() }
+      }
+    }
+  }
+
+  /// Hears the keys of every connected keyboard; they still type as usual.
+  private func listen() {
+    GCKeyboard.coalesced?.keyboardInput?.keyChangedHandler = { [weak self] _, _, key, pressed in
+      guard let self, self.watching, pressed else { return }
+      self.sendEvent(
+        "onKey", ["code": key.rawValue, "at": ProcessInfo.processInfo.systemUptime * 1000])
     }
   }
 }

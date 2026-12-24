@@ -11,6 +11,8 @@ import { refuseIfOrdered, refuseUnderReserved, reservedOf } from './reserved';
 export type Product = {
   id: number;
   sku: string;
+  /** The barcode its factory printed on it, linked once (M4). */
+  barcode?: string | null;
   name: string;
   brandId: number | null;
   brand: string | null;
@@ -40,6 +42,7 @@ export type Product = {
 type ProductRow = {
   id: number;
   sku: string;
+  barcode?: string | null;
   name: string;
   brand_id: number | null;
   brand: string | null;
@@ -67,6 +70,7 @@ function toProduct(r: ProductRow): Product {
   return {
     id: r.id,
     sku: r.sku,
+    barcode: r.barcode ?? null,
     name: r.name,
     brandId: r.brand_id,
     brand: r.brand,
@@ -372,6 +376,22 @@ export function moveStock(
     stopBonusIfSoldOut(ctx, productId);
   }
   return r.changes === 1;
+}
+
+/** Internal: the pieces of a delivery line (deliveries.ts, inside its checked action). */
+export function receiveStock(
+  ctx: Ctx,
+  productId: number,
+  quantity: number,
+  lineId: number,
+  reason: string,
+) {
+  ctx.db.run('UPDATE products SET stock = stock + ?, updated_at = ? WHERE id = ?', [
+    quantity,
+    nowStamp(ctx),
+    productId,
+  ]);
+  recordMove(ctx, productId, quantity, 'adjust', reason, lineId);
 }
 
 /**

@@ -188,7 +188,7 @@ export function PieceInvoices({ ctx, productId }: { ctx: Ctx; productId: number 
               key={i.id}
               icon={i.kind === 'pdf' ? 'doc.richtext' : 'doc.text.image'}
               title={label(i)}
-              value="عرض وطباعة"
+              value={i.ownerOnly ? 'للمالك فقط' : 'عرض وطباعة'}
               onPress={() => (manage ? more(i) : void open(i))}
               testID={`invoice-${i.id}`}
             />

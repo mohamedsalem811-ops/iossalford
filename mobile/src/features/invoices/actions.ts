@@ -32,12 +32,12 @@ const failed = (title: string, error: unknown) => {
 };
 
 /** Asks how to add it: a photo now, a photo from the library, or a PDF file. */
-const chooseSource = () =>
+const chooseSource = (title: string, message: string) =>
   new Promise<PhotoSource | 'pdf' | null>((resolve) =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        title: 'الفاتورة الأصلية',
-        message: 'إيصال الهدية بعد إخفاء الأسعار',
+        title,
+        message,
         options: ['تصوير الفاتورة', 'اختيار صورة', 'ملف PDF', 'إلغاء'],
         cancelButtonIndex: 3,
       },
@@ -68,13 +68,27 @@ async function saveFile(
   return r.status === 'picked' ? { file: r.file, kind: 'image' } : null;
 }
 
+/** The supplier's invoice of a delivery (M4), saved in the private folder; null when none was chosen. */
+export async function pickSupplierInvoice(
+  ctx: Ctx,
+): Promise<{ file: string; kind: InvoiceKind } | null> {
+  const source = await chooseSource('فاتورة المورد', 'يراها المالك فقط');
+  if (!source) return null;
+  try {
+    return await saveFile(ctx, source);
+  } catch (error) {
+    failed('لم تُحفظ الفاتورة', error);
+    return null;
+  }
+}
+
 /** The owner adds an invoice to a piece. Returns true when added. */
 export async function addInvoiceFlow(
   ctx: Ctx,
   productId: number,
   title?: string,
 ): Promise<boolean> {
-  const source = await chooseSource();
+  const source = await chooseSource('الفاتورة الأصلية', 'إيصال الهدية بعد إخفاء الأسعار');
   if (!source) return false;
   let saved: { file: string; kind: InvoiceKind } | null = null;
   try {

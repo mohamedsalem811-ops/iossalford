@@ -145,7 +145,7 @@ export function applyQuery(products: Product[], q: ListQuery): Product[] {
     if (q.brand === 'none' ? p.brandId !== null : q.brand !== 'all' && p.brandId !== q.brand)
       return false;
     if (q.category && p.category !== q.category) return false;
-    return matchesSearch(q.search, [p.name, p.sku, p.brand, p.color, p.specs]);
+    return matchesSearch(q.search, [p.name, p.sku, p.barcode, p.brand, p.color, p.specs]);
   });
   return filterStock(matches, q.stock).sort(ORDER[q.sort]);
 }

@@ -15,6 +15,7 @@ import {
   KEYBOARD_GAP,
   useSheetBottomSpace,
 } from '@/components';
+import { unlinkBarcode } from '@/domain/barcodes';
 import { RuleError, type Ctx } from '@/domain/context';
 import { adjustStock, displayName, getProduct, stockHistory } from '@/domain/products';
 import { formatDate, formatTime } from '@/lib/dates';
@@ -42,7 +43,7 @@ export function StockSheet({
   const once = useSaveOnce();
   const saveOnce = () => once(save);
   const bottomSpace = useSheetBottomSpace();
-  const [product] = useState(() => getProduct(ctx, productId));
+  const [product, setProduct] = useState(() => getProduct(ctx, productId));
   const [history] = useState(() => stockHistory(ctx, productId).slice(0, 30));
   const [direction, setDirection] = useState<Direction>('add');
   const [quantity, setQuantity] = useState('1');
@@ -52,6 +53,20 @@ export function StockSheet({
     return <EmptyState icon="shippingbox" title="القطعة غير موجودة في المخزون" />;
   }
   const check = checkAdjustment(product.stock, direction, quantity, reason);
+
+  const removeBarcode = () =>
+    Alert.alert('إزالة باركود المصنع؟', 'لن يفتح مسحه هذه القطعة حتى تربطه من جديد.', [
+      { text: 'إلغاء', style: 'cancel' },
+      {
+        text: 'إزالة',
+        style: 'destructive',
+        onPress: () => {
+          unlinkBarcode(ctx, product.id);
+          notifyDataChanged();
+          setProduct(getProduct(ctx, productId));
+        },
+      },
+    ]);
 
   const save = () => {
     if (!check.ok) {
@@ -95,6 +110,20 @@ export function StockSheet({
           <Text variant="subhead" tone="secondary">
             {`${product.sku} • المتوفر الآن: ${product.stock} قطعة`}
           </Text>
+          {product.barcode ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Text variant="subhead" tone="secondary" style={{ flex: 1 }} testID="stock-barcode">
+                {`باركود المصنع: ${product.barcode}`}
+              </Text>
+              <Button
+                title="إزالة"
+                variant="ghost"
+                size="sm"
+                onPress={removeBarcode}
+                testID="stock-barcode-remove"
+              />
+            </View>
+          ) : null}
           <Segmented
             options={[
               { value: 'add', label: 'إضافة للمخزون' },

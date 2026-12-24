@@ -59,6 +59,8 @@ import {
   setRepairRules,
   takeRepair,
 } from '@/domain/repairs';
+import { linkBarcode, unlinkBarcode } from '@/domain/barcodes';
+import { receiveDelivery } from '@/domain/deliveries';
 import { removeRepairService, saveRepairService } from '@/domain/repair-services';
 import {
   addOriginalInvoice,
@@ -380,6 +382,22 @@ const MATRIX: Record<string, { permission: Permission; run: (ctx: TestCtx, s: Se
     saveProduct: {
       permission: 'products.edit',
       run: (ctx) => saveProduct(ctx, { name: 'جديد', category: 'خواتم', price: 1, stock: 1 }),
+    },
+    linkBarcode: {
+      permission: 'products.edit',
+      run: (ctx, s) => linkBarcode(ctx, s.chain, '5700302834512'),
+    },
+    unlinkBarcode: {
+      permission: 'products.edit',
+      run: (ctx, s) => unlinkBarcode(ctx, s.chain),
+    },
+    receiveDelivery: {
+      permission: 'stock.adjust',
+      run: (ctx, s) =>
+        receiveDelivery(ctx, {
+          currency: 'LYD',
+          lines: [{ productId: s.chain, quantity: 1, cost: 1_000 }],
+        }),
     },
     adjustStock: {
       permission: 'stock.adjust',
@@ -821,6 +839,7 @@ describe('every action has a check', () => {
    * that has one (checkout, returns, restore…), never from a screen: see the import test below.
    */
   const INTERNAL_STEPS = [
+    'receiveStock',
     // Inside a payment and an exchange: the friend's sender gets her points, or keeps them (I4).
     'payReferral',
     'moveReferral',

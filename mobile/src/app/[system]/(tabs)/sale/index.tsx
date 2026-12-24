@@ -3,14 +3,14 @@ import { useMemo, useState } from 'react';
 
 import { View } from 'react-native';
 
-import { EmptyState } from '@/components';
+import { EmptyState, ScanCamera } from '@/components';
 import { PanelBeside } from '@/components/split-view';
 import { sectionHref } from '@/features/management/management-menu';
 import { useSellLock } from '@/features/sale/sell-lock';
 import { BelowHeader } from '@/components/below-header';
 import { listForSale } from '@/domain/reserved';
 import { firstOfEachDesign, useProducts } from '@/features/products/use-products';
-import { addPiece } from '@/features/sale/actions';
+import { addPiece, addScanned } from '@/features/sale/actions';
 import { DEFAULT_SALE_QUERY, type SaleItem, type SaleQuery } from '@/features/sale/model';
 import { SalePanel } from '@/features/sale/sale-panel';
 import { SaleGrid } from '@/features/sale/sale-grid';
@@ -20,6 +20,7 @@ import { useCtx } from '@/state/system-db';
 import { errorBoundary } from '@/components/error-screen';
 import { useSearchShortcut } from '@/lib/key-commands';
 import { haptic } from '@/lib/haptics';
+import { useScanner } from '@/lib/scanner';
 import { typed } from '@/lib/typing';
 
 /**
@@ -42,6 +43,16 @@ export default function SaleRoute() {
   // An employee sells only with a shift open (S5, I3).
   const locked = useSellLock(ctx);
   const { cartBeside } = useLayout();
+  // The camera window (M4), and what its last scan added. A Bluetooth scanner needs no window.
+  const [camera, setCamera] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const scan = (code: string) => setNote(addScanned(ctx, code));
+  useScanner(({ code }) => {
+    // A search bar in use took the code's letters too.
+    searchRef.current?.clearText();
+    setQuery((q) => ({ ...q, search: '' }));
+    scan(code);
+  }, !locked);
 
   const openSizes = (designId: string) =>
     router.push({ pathname: '/[system]/sizes/[id]', params: { system, id: designId } });
@@ -60,16 +71,21 @@ export default function SaleRoute() {
     router.push({ pathname: '/[system]/receipt/[id]', params: { system, id: String(id) } });
 
   const grid = (
-    <SaleGrid
-      system={system}
-      products={forSaleList}
-      brandImages={data.brandImages}
-      query={query}
-      onQuery={setQuery}
-      cart={cart}
-      onTap={onTap}
-      onLongPress={onLongPress}
-    />
+    <View style={{ flex: 1 }}>
+      {camera && !locked ? (
+        <ScanCamera onCode={scan} onClose={() => setCamera(false)} note={note} />
+      ) : null}
+      <SaleGrid
+        system={system}
+        products={forSaleList}
+        brandImages={data.brandImages}
+        query={query}
+        onQuery={setQuery}
+        cart={cart}
+        onTap={onTap}
+        onLongPress={onLongPress}
+      />
+    </View>
   );
 
   return (
@@ -88,6 +104,17 @@ export default function SaleRoute() {
         onCancelButtonPress={() => setQuery((q) => ({ ...q, search: '' }))}
       />
       <Stack.Toolbar placement="right">
+        {locked ? null : (
+          <Stack.Toolbar.Button
+            icon="barcode.viewfinder"
+            accessibilityLabel="مسح الباركود"
+            onPress={() => {
+              setNote(null);
+              setCamera((on) => !on);
+            }}>
+            مسح
+          </Stack.Toolbar.Button>
+        )}
         <Stack.Toolbar.Button
           icon="square.stack.3d.up"
           accessibilityLabel="إضافة طقم"

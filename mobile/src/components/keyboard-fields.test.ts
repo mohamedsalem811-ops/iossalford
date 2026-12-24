@@ -25,6 +25,8 @@ const NOT_A_SCREEN = [
   'features/sale/checkout-parts.tsx',
   // Part of the return form, which is keyboard-aware.
   'features/sales/exchange-pieces.tsx',
+  // Part of the receiving and labels pages, which are keyboard-aware.
+  'features/receiving/piece-search.tsx',
   'screens/gallery.tsx',
   // The search field is the first thing on the page.
   'app/[system]/(tabs)/more/stock-count.tsx',

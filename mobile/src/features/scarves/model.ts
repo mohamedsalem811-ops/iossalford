@@ -70,7 +70,7 @@ export function applyDesignQuery(products: Product[], q: DesignQuery): ScarfDesi
         first.name,
         first.brand,
         first.color,
-        ...d.sizes.map((s) => s.sku),
+        ...d.sizes.flatMap((s) => [s.sku, s.barcode]),
       ]);
     })
     .sort(ORDER[q.sort]);

@@ -54,11 +54,16 @@ import { useCan } from '@/staff/use-can';
 export function ProductFormView({
   ctx,
   productId,
+  receiving = false,
+  onSaved,
   onDone,
 }: {
   ctx: Ctx;
   /** undefined: a new piece. */
   productId?: number;
+  /** Opened from استلام بضاعة (M4): its quantity is typed there, not here. */
+  receiving?: boolean;
+  onSaved?: (productId: number) => void;
   onDone: () => void;
 }) {
   const readable = useReadable();
@@ -109,9 +114,10 @@ export function ProductFormView({
       Alert.alert('لم يتم الحفظ', first);
       return;
     }
-    const input = formToInput(form, productId);
+    const input = { ...formToInput(form, productId), ...(receiving ? { stock: 0 } : {}) };
+    let saved: number;
     try {
-      saveProduct(ctx, input);
+      saved = saveProduct(ctx, input);
     } catch (error) {
       Alert.alert(
         'لم يتم الحفظ',
@@ -124,6 +130,7 @@ export function ProductFormView({
     notifyDataChanged();
     haptic.success();
     onDone();
+    onSaved?.(saved);
     // A new piece someone asked for (G3): remind who wanted it.
     if (!productId) {
       const matches = wantedMatches(ctx, input);
@@ -286,30 +293,36 @@ export function ProductFormView({
 
         <Card>
           <Text variant="headline">المخزون</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
-            {/* The + first (the right side), as in the cart (M1). */}
-            <StepButton
-              icon="plus"
-              label="زيادة الكمية"
-              onPress={() => set('stock', String(stock + 1))}
-            />
-            <View style={{ flex: 1 }}>
-              <NumberField
-                label="الكمية في المخزن"
-                kind="integer"
-                value={form.stock}
-                onChangeText={(t) => set('stock', t)}
-                error={errors.stock}
-                testID="product-stock"
+          {receiving ? (
+            <Text variant="body" tone="secondary">
+              الكمية التي وصلت تكتبها في صفحة استلام البضاعة.
+            </Text>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
+              {/* The + first (the right side), as in the cart (M1). */}
+              <StepButton
+                icon="plus"
+                label="زيادة الكمية"
+                onPress={() => set('stock', String(stock + 1))}
+              />
+              <View style={{ flex: 1 }}>
+                <NumberField
+                  label="الكمية في المخزن"
+                  kind="integer"
+                  value={form.stock}
+                  onChangeText={(t) => set('stock', t)}
+                  error={errors.stock}
+                  testID="product-stock"
+                />
+              </View>
+              <StepButton
+                icon="minus"
+                label="إنقاص الكمية"
+                disabled={stock <= 0}
+                onPress={() => set('stock', String(Math.max(0, stock - 1)))}
               />
             </View>
-            <StepButton
-              icon="minus"
-              label="إنقاص الكمية"
-              disabled={stock <= 0}
-              onPress={() => set('stock', String(Math.max(0, stock - 1)))}
-            />
-          </View>
+          )}
           <NumberField
             label="تنبيه عند وصول المخزون إلى"
             kind="integer"

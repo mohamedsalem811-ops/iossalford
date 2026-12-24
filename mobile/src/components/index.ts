@@ -12,6 +12,8 @@ export { KEYBOARD_GAP, KeyboardBar, useSheetBottomSpace } from './keyboard-bar';
 export { ListGroup, ListRow } from './list-group';
 export { Logo, LogoName } from './logo';
 export { Meter } from './meter';
+export { ScanCamera } from './scan-camera';
+export { CountField } from './count-field';
 export { Screen, TAB_BAR_CLEARANCE } from './screen';
 export { EmptyState, SectionHeader } from './section';
 export { Segmented } from './segmented';

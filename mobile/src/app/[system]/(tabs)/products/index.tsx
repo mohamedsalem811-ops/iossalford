@@ -21,6 +21,17 @@ import { invoicesOf } from '@/domain/original-invoices';
 import { useCan } from '@/staff/use-can';
 import { typed } from '@/lib/typing';
 
+/** Receiving a delivery and printing labels (M4), the owner's. */
+function useStockPages(system: SystemId) {
+  const may = useCan('stock.adjust');
+  return may
+    ? {
+        receive: () => router.push({ pathname: '/[system]/products/receive', params: { system } }),
+        labels: () => router.push({ pathname: '/[system]/products/labels', params: { system } }),
+      }
+    : undefined;
+}
+
 /** Opens الراكدة, for the owner (who sees costs). */
 function useSlowStock(system: SystemId) {
   const mayView = useCan('costs.view');
@@ -49,6 +60,7 @@ function Header<Q extends Filters>({
   setQuery,
   onAdd,
   onSlow,
+  stockPages,
   searchRef,
 }: {
   title: string;
@@ -60,6 +72,7 @@ function Header<Q extends Filters>({
   onAdd?: () => void;
   /** The owner's الراكدة (J5); absent for someone who may not see costs. */
   onSlow?: () => void;
+  stockPages: ReturnType<typeof useStockPages>;
   searchRef: ReturnType<typeof useSearchShortcut>;
 }) {
   return (
@@ -110,6 +123,19 @@ function Header<Q extends Filters>({
             </Stack.Toolbar.Menu>
           ) : null}
         </Stack.Toolbar.Menu>
+        {stockPages ? (
+          <Stack.Toolbar.Menu
+            icon="shippingbox"
+            title="المخزون"
+            accessibilityLabel="استلام بضاعة وملصقات">
+            <Stack.Toolbar.MenuAction icon="shippingbox" onPress={stockPages.receive}>
+              استلام بضاعة
+            </Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction icon="barcode" onPress={stockPages.labels}>
+              طباعة الملصقات
+            </Stack.Toolbar.MenuAction>
+          </Stack.Toolbar.Menu>
+        ) : null}
         {onAdd ? (
           <Stack.Toolbar.Button icon="plus" accessibilityLabel={addLabel} onPress={onAdd}>
             {addLabel}
@@ -133,6 +159,7 @@ function JewelryProducts({ ctx }: { ctx: Ctx }) {
     ? () => router.push({ pathname: '/[system]/product/[id]', params: { system, id: 'new' } })
     : undefined;
   const slow = useSlowStock(system);
+  const stockPages = useStockPages(system);
   const searchRef = useSearchShortcut();
   useShortcut('new', () => add?.());
 
@@ -146,6 +173,7 @@ function JewelryProducts({ ctx }: { ctx: Ctx }) {
         setQuery={setQuery}
         onAdd={add}
         onSlow={slow}
+        stockPages={stockPages}
         searchRef={searchRef}
       />
       <BelowHeader>
@@ -195,6 +223,7 @@ function ScarvesProducts({ ctx }: { ctx: Ctx }) {
     ? () => router.push({ pathname: '/[system]/design/[id]', params: { system, id: 'new' } })
     : undefined;
   const slow = useSlowStock(system);
+  const stockPages = useStockPages(system);
   const searchRef = useSearchShortcut();
   useShortcut('new', () => add?.());
 
@@ -208,6 +237,7 @@ function ScarvesProducts({ ctx }: { ctx: Ctx }) {
         setQuery={setQuery}
         onAdd={add}
         onSlow={slow}
+        stockPages={stockPages}
         searchRef={searchRef}
       />
       <BelowHeader>
