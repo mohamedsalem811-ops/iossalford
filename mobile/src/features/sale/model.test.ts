@@ -6,6 +6,7 @@ import {
   cartGroups,
   cartTotals,
   checkAddForm,
+  cashSuggestions,
   checkoutProblem,
   creditUse,
   DEFAULT_SALE_QUERY,
@@ -161,5 +162,16 @@ describe('the below-cost note', () => {
     expect(belowCostNote(200_000, 200_000)).toBeNull();
     expect(belowCostNote(0, 200_000)).toBeNull(); // a gift
     expect(belowCostNote(150_000, 0)).toBeNull(); // cost unknown
+  });
+});
+
+describe('the sums a customer may hand over', () => {
+  const dinars = (total: number) => cashSuggestions(total * 1000).map((d) => d / 1000);
+  it('gives the exact amount, then the next two round sums', () => {
+    expect(dinars(850)).toEqual([850, 900, 1000]);
+    expect(dinars(120)).toEqual([120, 150, 200]);
+    expect(dinars(200)).toEqual([200, 250, 300]);
+    expect(dinars(346.5)).toEqual([346.5, 350, 400]);
+    expect(dinars(4990)).toEqual([4990, 5000]); // every round sum above it is 5,000
   });
 });

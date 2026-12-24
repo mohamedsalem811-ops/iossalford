@@ -3,15 +3,16 @@ import { useMemo, useState } from 'react';
 
 import { View } from 'react-native';
 
-import { EmptyState, SplitView } from '@/components';
+import { EmptyState } from '@/components';
+import { PanelBeside } from '@/components/split-view';
 import { sectionHref } from '@/features/management/management-menu';
 import { useSellLock } from '@/features/sale/sell-lock';
 import { BelowHeader } from '@/components/below-header';
 import { listForSale } from '@/domain/reserved';
 import { firstOfEachDesign, useProducts } from '@/features/products/use-products';
 import { addPiece } from '@/features/sale/actions';
-import { CartView } from '@/features/sale/cart-view';
 import { DEFAULT_SALE_QUERY, type SaleItem, type SaleQuery } from '@/features/sale/model';
+import { SalePanel } from '@/features/sale/sale-panel';
 import { SaleGrid } from '@/features/sale/sale-grid';
 import { useLayout } from '@/hooks/use-layout';
 import { useCart } from '@/state/cart';
@@ -23,8 +24,8 @@ import { typed } from '@/lib/typing';
 
 /**
  * Selling: search, brand and category, then the products as a grid. Tap adds one piece (a scarf
- * opens its sizes); long-press chooses quantity and price. On a wide iPad the cart stays open
- * beside the products; otherwise the cart bar above the tabs opens it.
+ * opens its sizes); long-press chooses quantity and price. On iPad the sale is made in
+ * the panel beside the products, from the cart to the receipt (M2); otherwise the cart bar above the tabs opens it.
  */
 export default function SaleRoute() {
   const ctx = useCtx();
@@ -55,7 +56,8 @@ export default function SaleRoute() {
           params: { system, id: String(item.product.id) },
         });
   };
-  const checkout = () => router.push({ pathname: '/[system]/checkout', params: { system } });
+  const openReceipt = (id: number) =>
+    router.push({ pathname: '/[system]/receipt/[id]', params: { system, id: String(id) } });
 
   const grid = (
     <SaleGrid
@@ -105,7 +107,7 @@ export default function SaleRoute() {
             />
           </View>
         ) : cartBeside ? (
-          <SplitView list={<CartView ctx={ctx} embedded onCheckout={checkout} />} detail={grid} />
+          <PanelBeside panel={<SalePanel ctx={ctx} onReceipt={openReceipt} />}>{grid}</PanelBeside>
         ) : (
           grid
         )}

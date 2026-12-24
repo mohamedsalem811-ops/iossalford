@@ -21,6 +21,8 @@ const NOT_A_SCREEN = [
   'features/customers/details-fields.tsx',
   'features/products/brand-field.tsx',
   'features/sale/checkout-extras.tsx',
+  // Inside the checkout sheet and the cart panel, which are both keyboard-aware.
+  'features/sale/checkout-parts.tsx',
   // Part of the return form, which is keyboard-aware.
   'features/sales/exchange-pieces.tsx',
   'screens/gallery.tsx',

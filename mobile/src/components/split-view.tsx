@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 /** Width of the list pane beside a detail pane on iPad, at most. */
 export const LIST_PANE_WIDTH = 400;
@@ -36,6 +37,47 @@ export function SplitView({ list, detail }: { list: ReactNode; detail: ReactNode
         {list}
       </View>
       <View style={{ flex: 1 }}>{detail}</View>
+    </View>
+  );
+}
+
+/**
+ * iPad: a panel on the leading side (the right, in Arabic) as a card of its own, with the screen's
+ * content beside it (the sale's cart and payment, M2).
+ */
+export function PanelBeside({ panel, children }: { panel: ReactNode; children: ReactNode }) {
+  const { colors } = useTheme();
+  const width = useListPaneWidth();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
+      <View
+        style={{
+          width,
+          paddingStart: spacing.md,
+          paddingTop: spacing.sm,
+          paddingBottom: Math.max(insets.bottom, spacing.md),
+        }}>
+        <View
+          style={{
+            flex: 1,
+            borderRadius: radius.hero,
+            borderCurve: 'continuous',
+            boxShadow: colors.cardShadow === 'none' ? undefined : colors.cardShadow,
+          }}>
+          <View
+            style={{
+              flex: 1,
+              overflow: 'hidden',
+              borderRadius: radius.hero,
+              borderCurve: 'continuous',
+              backgroundColor: colors.surface,
+            }}>
+            {panel}
+          </View>
+        </View>
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
     </View>
   );
 }

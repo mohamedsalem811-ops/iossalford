@@ -74,6 +74,13 @@ export function useOnDataChanged(onChange: () => void) {
   }, [onChange, navigation]);
 }
 
+/** A number that goes up with each change of the shop's data, for a hook that reads many things. */
+export function useDataVersion(): number {
+  const [version, changed] = useReducer((n: number) => n + 1, 0);
+  useOnDataChanged(changed);
+  return version;
+}
+
 /**
  * Something read from the database while drawing, read again after each change (and when the
  * screen comes back into view after one). The app is built with the React Compiler, which keeps

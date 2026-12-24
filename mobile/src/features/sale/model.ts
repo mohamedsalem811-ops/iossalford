@@ -5,7 +5,7 @@ import { hasIdentity } from '@/domain/customers';
 import type { Product } from '@/domain/products';
 import type { ScarfDesign } from '@/domain/scarves';
 import { latinDigits, parseInteger, parseThousandths } from '@/lib/digits';
-import { lydToUsd, formatDinars } from '@/lib/money';
+import { DIRHAMS_PER_DINAR, lydToUsd, formatDinars } from '@/lib/money';
 import { applyQuery, DEFAULT_QUERY, type BrandFilter } from '@/features/products/model';
 import { applyDesignQuery, DEFAULT_DESIGN_QUERY } from '@/features/scarves/model';
 import type { SystemId } from '@/theme';
@@ -174,4 +174,16 @@ export const pointsForShare = (total: number, percent: number, pointValue: numbe
 export function typedPoints(text: string, most: number): number {
   const n = Number(latinDigits(text).trim());
   return Number.isInteger(n) && n > 0 ? Math.min(n, most) : 0;
+}
+
+/** Banknotes and round sums a customer hands over, in dirhams. */
+const ROUND_SUMS = [50, 100, 200, 500, 1000].map((d) => d * DIRHAMS_PER_DINAR);
+
+/**
+ * What a customer paying cash is likely to hand over: the exact amount, then the next two round
+ * sums above it (850: 850, 900, 1000). Only to work out the change: nothing of it is saved.
+ */
+export function cashSuggestions(total: number): number[] {
+  const above = ROUND_SUMS.map((r) => (Math.floor(total / r) + 1) * r);
+  return [total, ...[...new Set(above)].sort((a, b) => a - b).slice(0, 2)];
 }
