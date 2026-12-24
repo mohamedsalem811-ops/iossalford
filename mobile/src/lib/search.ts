@@ -12,7 +12,7 @@ const VARIANTS = new RegExp(`[${SAME.join('')}]`, 'g');
 const MARKS = /[\u064B-\u0652\u0670\u0640]/g;
 
 /** A text as it is compared by searches. */
-const searchKey = (text: string) =>
+export const searchKey = (text: string) =>
   latinDigits(text)
     .replace(MARKS, '')
     .toLowerCase()

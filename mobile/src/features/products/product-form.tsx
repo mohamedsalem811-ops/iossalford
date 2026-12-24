@@ -279,11 +279,11 @@ export function ProductFormView({
         <Card>
           <Text variant="headline">المخزون</Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
+            {/* The + first (the right side), as in the cart (M1). */}
             <StepButton
-              icon="minus"
-              label="إنقاص الكمية"
-              disabled={stock <= 0}
-              onPress={() => set('stock', String(Math.max(0, stock - 1)))}
+              icon="plus"
+              label="زيادة الكمية"
+              onPress={() => set('stock', String(stock + 1))}
             />
             <View style={{ flex: 1 }}>
               <NumberField
@@ -296,9 +296,10 @@ export function ProductFormView({
               />
             </View>
             <StepButton
-              icon="plus"
-              label="زيادة الكمية"
-              onPress={() => set('stock', String(stock + 1))}
+              icon="minus"
+              label="إنقاص الكمية"
+              disabled={stock <= 0}
+              onPress={() => set('stock', String(Math.max(0, stock - 1)))}
             />
           </View>
           <NumberField

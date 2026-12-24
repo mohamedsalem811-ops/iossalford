@@ -3,7 +3,7 @@ import type { SymbolViewProps } from 'expo-symbols';
 import { Pressable } from 'react-native';
 
 import { Button, Card, ListGroup, ListRow, Screen, Text } from '@/components';
-import { spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 /** The management screens, each opened by its route (see the More tab). */
 export type ManageTarget =
@@ -91,6 +91,8 @@ export const GROUPS: { title: string; rows: Row[] }[] = [
   },
 ];
 
+const OTHER_SYSTEM = { jewelry: 'الأوشحة', scarves: 'المجوهرات' } as const;
+
 /** The Management tab: every management screen by group, then switching and locking. */
 export function ManagementScreen({
   onOpen,
@@ -134,6 +136,7 @@ export function ManagementScreen({
   /** Rows whose value draws attention (الإعدادات while something needs setting up). */
   warn?: ManageTarget[];
 }) {
+  const { system } = useTheme();
   return (
     <Screen tabBar contentStyle={{ gap: spacing.lg }}>
       <Text variant="largeTitle">الإدارة</Text>
@@ -232,7 +235,7 @@ export function ManagementScreen({
       <ListGroup header="النظام">
         <ListRow
           icon="arrow.left.arrow.right"
-          title="تبديل النظام"
+          title={`التبديل إلى ${OTHER_SYSTEM[system ?? 'jewelry']}`}
           onPress={onSwitch}
           testID="manage-switch"
         />

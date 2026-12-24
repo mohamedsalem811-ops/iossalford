@@ -1,5 +1,5 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 
 import { ReminderSync } from '@/features/notifications/scheduler';
 import { AutoBackup } from '@/backup/auto-backup';
@@ -111,7 +111,13 @@ export default function SystemLayout() {
 }
 
 function SystemGate({ system }: { system: SystemId }) {
-  const { unlocked, unlock, active } = useLock();
+  const { unlocked, unlock, lock, active } = useLock();
+  // Coming straight from the other system (the switch, M1, or a link) locks it: going back to it
+  // asks for its PIN again.
+  const cameFromOther = unlocked !== null && unlocked !== system;
+  useEffect(() => {
+    if (cameFromOther) lock();
+  }, [cameFromOther, lock]);
   const staff = useStaff();
   const onUnlock = useCallback(
     (who: Actor) => {

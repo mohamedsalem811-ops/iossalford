@@ -13,8 +13,7 @@ appId: com.salford.pos
 - tapOn:
     id: 'dashboard-system'
 - tapOn: 'التبديل إلى الأوشحة'
-- assertVisible: 'اختر النظام'
-- tapOn: 'نظام الأوشحة'
+# M1: straight to the other system's PIN, without the start screen between.
 - assertVisible: 'أدخل رمز الدخول'
 - runFlow: subflows/pin-scarves.yaml
 - assertVisible: 'مبيعات اليوم'
@@ -22,8 +21,8 @@ appId: com.salford.pos
     file: subflows/open-section.yaml
     env:
       ID: 'manage-switch'
+# Going back into the system used before still needs its PIN.
+- assertVisible: 'أدخل رمز الدخول'
+- tapOn: 'تغيير النظام'
 - assertVisible: 'اختر النظام'
 - takeScreenshot: ${DEVICE}-chooser-after-switch
-# Going back into the system used before still needs its PIN.
-- tapOn: 'نظام المجوهرات'
-- assertVisible: 'أدخل رمز الدخول'

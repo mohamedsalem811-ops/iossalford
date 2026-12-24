@@ -194,13 +194,17 @@ it('sets up both PINs, opens a system, switches, and locks in the background', a
   await enter(JEWELRY);
   expect(await screen.findByText('مبيعات اليوم')).toBeOnTheScreen();
 
-  // Switching goes back to the choice, highlights the last system, and asks for the PIN again.
+  // Switching opens the other system's PIN at once (M1), and leaves this one locked.
   // The logo opens the system menu; its first choice switches.
   const sheet = jest
     .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
     .mockImplementation((_options, choose) => choose(0));
   await fireEvent.press(screen.getByTestId('dashboard-system'));
   sheet.mockRestore();
+  expect(await screen.findByText('أدخل رمز الدخول')).toBeOnTheScreen();
+  expect(router.getPathname()).toBe('/scarves');
+  expect(screen.getByRole('image', { name: 'SALFORD scarfs' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'تغيير النظام' }));
   expect(await screen.findByText('اختر النظام')).toBeOnTheScreen();
   expect(screen.getByTestId('system-jewelry')).toBeSelected();
   await fireEvent.press(screen.getByRole('button', { name: 'نظام المجوهرات' }));

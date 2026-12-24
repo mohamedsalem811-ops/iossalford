@@ -4,18 +4,17 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { copyReminder } from '@/backup/model';
-import { firstBackup, lastCopied, saveBackup } from '@/backup/store';
-import { logError } from '@/lib/error-log';
+import { firstBackup, lastCopied } from '@/backup/store';
 import { haptic } from '@/lib/haptics';
 import { showError } from '@/features/products/actions';
 import { clockMessage } from '@/staff/clock';
 import { acceptDeviceTime, useClockBehind, useLogAlerts } from '@/staff/guards';
 import { ManagementScreen, type ManageTarget } from '@/screens/management';
-import { useLock } from '@/state/lock';
 import { actorName, type Actor } from '@/staff/model';
 import { can, type Permission } from '@/staff/permissions';
 import { useStaff } from '@/staff/store';
 import { useActor } from '@/staff/use-can';
+import { useLeaveSystem } from '@/hooks/use-leave-system';
 import { useCtx } from '@/state/system-db';
 import { useSetup } from '@/features/setup/use-setup';
 import type { SystemId } from '@/theme';
@@ -108,7 +107,7 @@ export function ManagementMenu({
   onOpen: (target: ManageTarget) => void;
   selected?: ManageTarget;
 }) {
-  const { lock } = useLock();
+  const { switchSystem, lockSystem } = useLeaveSystem();
   const actor = useActor();
   const staff = useStaff();
   const ctx = useCtx();
@@ -118,15 +117,6 @@ export function ManagementMenu({
     [ctx, system],
   );
   const [reminder, setReminder] = useState(read);
-  /** Leaving the system by hand saves a backup too (skipped when nothing changed). */
-  const backupNow = () => {
-    try {
-      saveBackup(ctx, 'auto');
-    } catch (error) {
-      // Never block locking or switching; the next backup tries again.
-      logError('نسخة عند القفل أو التبديل', error);
-    }
-  };
   const behindSince = useClockBehind(ctx.now);
   const clock = behindSince ? clockMessage(behindSince) : null;
   useFocusEffect(useCallback(() => setReminder(read()), [read]));
@@ -171,14 +161,8 @@ export function ManagementMenu({
       badges={setup ? { settings: 'يحتاج إعداد' } : undefined}
       warn={setup ? ['settings'] : []}
       person={staff.employees.length && actor ? actorName(actor) : undefined}
-      onSwitch={() => {
-        backupNow();
-        router.replace('/');
-      }}
-      onLock={() => {
-        backupNow();
-        lock();
-      }}
+      onSwitch={switchSystem}
+      onLock={lockSystem}
     />
   );
 }

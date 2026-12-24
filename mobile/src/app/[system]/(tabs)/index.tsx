@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert } from 'react-native';
 
-import { firstBackup, lastCopied, saveBackup } from '@/backup/store';
+import { firstBackup, lastCopied } from '@/backup/store';
 import { errorBoundary } from '@/components/error-screen';
 import { acknowledgeAlert, type OwnerAlert } from '@/domain/alerts';
 import type { Ctx } from '@/domain/context';
@@ -26,10 +26,10 @@ import { haptic } from '@/lib/haptics';
 import { sectionHref } from '@/features/management/management-menu';
 import { promptRate } from '@/features/settings/rate';
 import { monthKey, type MonthKey } from '@/lib/dates';
-import { logError } from '@/lib/error-log';
 import { DashboardScreen } from '@/screens/dashboard';
 import { notifyDataChanged, useOnDataChanged } from '@/state/data-events';
-import { openOutside, useLock } from '@/state/lock';
+import { openOutside } from '@/state/lock';
+import { useLeaveSystem } from '@/hooks/use-leave-system';
 import { useCtx } from '@/state/system-db';
 import { readMySales } from '@/features/dashboard/my-sales';
 import { EmployeeHomeScreen } from '@/screens/employee-home';
@@ -47,17 +47,8 @@ export default function Home() {
 
 /** The logo's menu: switch system or lock, saving a backup first. */
 function useSystemMenu() {
-  const ctx = useCtx();
-  const system = ctx.system;
-  const { lock } = useLock();
-  /** Leaving the system by hand saves a backup too (skipped when nothing changed). */
-  const backupNow = () => {
-    try {
-      saveBackup(ctx, 'auto');
-    } catch (error) {
-      logError('نسخة عند القفل أو التبديل', error);
-    }
-  };
+  const { system } = useCtx();
+  const { switchSystem, lockSystem } = useLeaveSystem();
   return () =>
     ActionSheetIOS.showActionSheetWithOptions(
       {
@@ -65,14 +56,8 @@ function useSystemMenu() {
         cancelButtonIndex: 2,
       },
       (i) => {
-        if (i === 0) {
-          backupNow();
-          router.replace('/');
-        }
-        if (i === 1) {
-          backupNow();
-          lock();
-        }
+        if (i === 0) switchSystem();
+        if (i === 1) lockSystem();
       },
     );
 }

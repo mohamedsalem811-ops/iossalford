@@ -1,7 +1,7 @@
 import { nameKey } from '@/lib/names';
 import { latinDigits, sanitize } from '@/lib/digits';
 import { MONTH_NAMES } from '@/lib/dates';
-import { matchesSearch, searchWhere } from '@/lib/search';
+import { matchesSearch, searchKey, searchWhere } from '@/lib/search';
 
 import { can } from '@/staff/permissions';
 import { allow, clean, nowStamp, RuleError, type Ctx } from './context';
@@ -247,19 +247,19 @@ export function customerSuggestions(
   // The name is matched in the database (name_key); the phone, when digits are typed, here.
   const found = searchWhere(q, ['name_key GLOB ?']);
   if (!found) return [];
-  return ctx.db
+  const rows = ctx.db
     .all<Row>(
       `SELECT * FROM customers WHERE ${found.sql} OR (? AND phone IS NOT NULL)
        ORDER BY id DESC`,
       [...found.params, digits.length >= 3 ? 1 : 0],
     )
-    .map(toCustomer)
-    .filter(
-      (c) =>
-        matchesSearch(q, [c.name]) ||
-        (digits.length >= 3 && sanitize(c.phone ?? '', 'integer').includes(digits)),
-    )
-    .slice(0, limit);
+    .map(toCustomer);
+  const byPhone = (c: Customer) =>
+    digits.length >= 3 && sanitize(c.phone ?? '', 'integer').includes(digits);
+  // The words as typed ("سارة أ" is سارة أحمد, not سارة محمد); in any order only when none has them so.
+  const typed = searchKey(q);
+  const exact = rows.filter((c) => searchKey(nameKey(c.name)).includes(typed) || byPhone(c));
+  return (exact.length ? exact : rows.filter((c) => matchesSearch(q, [c.name]))).slice(0, limit);
 }
 
 export type CustomerInput = {
